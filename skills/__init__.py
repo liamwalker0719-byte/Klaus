@@ -55,6 +55,7 @@ from skills import browser_bridge  # noqa: E402,F401
 from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
+from skills import macros  # noqa: E402
 from skills import prayer  # noqa: E402
 from skills import lecture_notes  # noqa: E402
 
@@ -102,6 +103,7 @@ MODULES = [
     phone,
     pointer,
     govee,
+    macros,
     prayer,
     lecture_notes,
 ]

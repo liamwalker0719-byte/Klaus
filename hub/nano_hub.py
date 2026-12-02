@@ -182,7 +182,8 @@ class PC:
     def watch(self):
         while True:
             try:
-                self.check()
+                if self.check():
+                    self.refresh_keys()  # new keys on the PC (Gmail, iCloud...) reach the hub within 6 h
             except Exception as e:
                 log("PC check failed: {}".format(e))
             time.sleep(10)

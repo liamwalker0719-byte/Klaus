@@ -6,6 +6,11 @@ import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
+# On Windows, code that finishes a file opens it (os.startfile): notes, documents, charts.
+# During tests those are throwaway files in temp folders, so never pop them up on screen.
+# Tests that check a file gets opened patch os.startfile themselves.
+if hasattr(os, "startfile"):
+    os.startfile = lambda *a, **k: None
 
 
 def _stub(name, **attrs):

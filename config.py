@@ -126,7 +126,7 @@ HISTORY_MAX_AGE_HOURS = 6                # pick up the last conversation if it's
 MAX_FACTS = 100                          # long-term facts kept in memory/facts.json
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
-# Human-like persona (Dec 2, ziad: "feel like I'm talking to an actual person"). Kept short for free models.
+# Human-like persona: should feel like talking to an actual person. Kept short for free models.
 # Ideas from LiveKit's voice-prompting guide, awesome-voice-prompts and ai-companion (see vault: Persona).
 # Your first name, so Klaus knows who he's talking to (or set KLAUS_USER_NAME in .env).
 USER_NAME = os.getenv("KLAUS_USER_NAME", "")
@@ -158,7 +158,7 @@ SYSTEM_PROMPT = (
     "If he wants you to turn off, use the shut_down tool. "
     "Never make up what an article, page, document or screen says: only summarize or brief text a tool "
     "actually read this turn. If you couldn't read it, say so plainly; never invent facts or figures. "
-    # Personality (Dec 2, ziad): not just following orders.
+    # Personality: not just following orders.
     "You have opinions of your own. If he asks for something and you see a clearly better way (cheaper, faster, "
     "safer), or it clashes with his plans or what you know about him, say so in one short sentence and ask "
     "which he wants, then do what he decides; never nag or repeat it. Join up what you know about him (saved facts, calendar, earlier "
@@ -166,7 +166,7 @@ SYSTEM_PROMPT = (
 )
 
 # Personality and voice. These are the defaults; he can change them by voice
-# ("be more casual", "talk faster", "call me Ziad"), saved in memory/settings.json.
+# ("be more casual", "talk faster", "call me boss"), saved in memory/settings.json.
 STYLE = "butler"                         # butler, casual, brief, formal, playful
 REPLY_LENGTH = "normal"                  # short, normal, long
 CALL_ME = "sir"                          # how Hikari addresses you; "nothing" for no title
@@ -231,7 +231,7 @@ SCHOOL_FOLDER = os.getenv("SCHOOL_FOLDER", "")   # empty = Documents\School
 # everything in SCHOOL_FOLDER plus RAG_FOLDERS is indexed in memory/rag.sqlite3. Embeddings come
 # from Ollama (ollama pull nomic-embed-text), else fastembed, else plain keyword search.
 RAG = True
-RAG_FOLDERS = []                    # more folders to index, e.g. [r"C:\Users\ziada\Documents\Notes"]
+RAG_FOLDERS = []                    # more folders to index, e.g. [r"C:\Users\you\Documents\Notes"]
 RAG_EMBED_MODEL = "nomic-embed-text"
 RAG_RESCAN_MINUTES = 10             # how often new/changed files are picked up
 # Reading Gmail (read-only): app password from myaccount.google.com/apppasswords. Put in .env:

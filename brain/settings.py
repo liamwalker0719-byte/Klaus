@@ -1,4 +1,4 @@
-"""Settings he can change by voice ("talk faster", "be more casual", "call me Ziad")
+"""Settings he can change by voice ("talk faster", "be more casual", "call me boss")
 or in the orb's right-click Settings window. Saved in memory/settings.json;
 config.py holds the defaults."""
 import config

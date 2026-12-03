@@ -65,7 +65,7 @@ Ones marked **(offline)** need no AI model and no internet.
 
 ## Personality
 
-- "Be more casual" / "keep it brief" / "call me Ziad" / "talk a bit faster".
+- "Be more casual" / "keep it brief" / "call me boss" / "talk a bit faster".
 - "Let me hear the George voice", then "use that one offline".
 - "Remember that my sister is called Mona" / "forget that".
 - Say "Hey Hikari" while he's talking to cut him off.

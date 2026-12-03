@@ -1,4 +1,4 @@
-"""Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
+"""Klaus room hub: runs on the Raspberry Pi (or a Jetson Nano) with a USB speakerphone.
 
   1. Listens for "Hikari" or "Klaus" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
   2. Records what you say and turns it into text (Groq's free Whisper; the
@@ -61,7 +61,7 @@ PC_PORT = 47330
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
-WAKE_REPLIES = ("Sir?", "Yes, sir?")  # short: ziad asked for just these
+WAKE_REPLIES = ("Sir?", "Yes, sir?")  # short on purpose
 # Free brains, tried in order (OpenAI-style). Claude is never used here: it's paid.
 FREE = [
     ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]),
@@ -81,15 +81,15 @@ PERSONA = ("You have opinions of your own. If he asks for something and you see 
            "Right or Hmm, react before you answer, tease him lightly. Never say Understood, Certainly, How can I "
            "help, Let me know if, Anything else or old chap. Example tone: Him: I'm tired. You: Yeah, you sound it. "
            "and don't end every reply with a question. Vary your wording. If he's upset, be kind, no jokes.")
-SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room while his PC "
-          "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
+SYSTEM = ("You are KLAUS, his friendly room assistant, answering from the Raspberry Pi speaker in his room while "
+          "his PC is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "Never make things up. " + PERSONA + " Now: {now}.{extra}")
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
-JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
-                "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
+JUDGE_PROMPT = ("You decide if a sentence heard in his room was said TO Klaus, his voice assistant, or to "
+                "someone else (a person in the room, a phone call, the TV). Klaus just said: \"{last}\". "
                 "Answer with one word: yes or no.")
 THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|opus|sonnet|haiku))\b", re.I)
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
@@ -604,11 +604,11 @@ MACROS = (
 
 
 _FACT_STOP = {"the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it", "my", "me", "i", "you", "for",
-              "what", "what's", "do", "does", "can", "with", "at", "be", "he", "his", "sir", "hikari", "ziad"}
+              "what", "what's", "do", "does", "can", "with", "at", "be", "he", "his", "sir", "hikari", "klaus"}
 
 
 def relevant_facts(facts, about, limit=8):
-    """The few saved facts about Ziad that share words with what he said (never the whole list)."""
+    """The few saved facts about him that share words with what he said (never the whole list)."""
     words = set(re.findall(r"[a-z0-9']+", (about or "").lower())) - _FACT_STOP
     scored = []
     for i, f in enumerate(facts):
@@ -995,7 +995,7 @@ def addressed(text, last_reply=""):
         m = difflib.SequenceMatcher(None, words, said, autojunk=False).find_longest_match(0, len(words), 0, len(said))
         if m.size / len(words) > 0.7:
             return False
-    return True  # short answers like "set it for 7" are Ziad, even if they repeat a suggestion
+    return True  # short answers like "set it for 7" are him, even if they repeat a suggestion
 
 
 SUGGESTS = re.compile(r"\b(?:instead|suggest|recommend|would you like|shall i|should i|want me to|"
@@ -1003,7 +1003,7 @@ SUGGESTS = re.compile(r"\b(?:instead|suggest|recommend|would you like|shall i|sh
 
 
 def invites_answer(reply):
-    """His reply asked something or suggested something: Ziad's answer is coming."""
+    """His reply asked something or suggested something: his answer is coming."""
     r = (reply or "").strip()
     return r.endswith("?") or bool(SUGGESTS.search(r))
 

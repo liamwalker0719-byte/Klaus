@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hikari room hub on a Jetson Nano (JetPack 4 / Ubuntu 18.04) or a Pi.
 # One command on the Nano:
-#   wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
+#   wget -qO- https://raw.githubusercontent.com/liamwalker0719-byte/Klaus/main/hub/install_nano.sh | bash
 # Run it again any time to update.
 set -euo pipefail
 DIR="$HOME/Jarvis"
@@ -14,7 +14,7 @@ sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 
 echo "== 2/5 Hikari code"
-if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
+if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/liamwalker0719-byte/Klaus.git "$DIR"; fi
 # Stand on the newest release (tested), not whatever is on main. After this the hub
 # updates itself every night at 3 and when you say "update yourself" (updater.py).
 git -C "$DIR" fetch -q --tags origin

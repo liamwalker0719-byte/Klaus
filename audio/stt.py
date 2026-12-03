@@ -77,7 +77,7 @@ def hint() -> str:
 
 
 def _name():
-    return getattr(config, "NAME_EN", "Hikari")
+    return getattr(config, "NAME_EN", "Klaus")
 
 
 _model = None

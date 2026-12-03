@@ -24,7 +24,7 @@ def test_detect():
 
 
 def test_names_follow_language():
-    assert language.name() == "Hikari"
+    assert language.name() == "Klaus"
     language.heard("شو الوقت الحين")
     assert language.current() == "ar" and language.name() == "Nour"
     assert "Nour" in language.prompt_line() and "Arabic" in language.prompt_line()

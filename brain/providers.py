@@ -27,6 +27,9 @@ FREE = {
                "GEMINI_MODELS"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY", "MISTRAL_MODELS"),
     "github": ("https://models.github.ai/inference/chat/completions", "GITHUB_MODELS_TOKEN", "GITHUB_MODELS"),
+    # KLAUS: the local model on the PC (Ollama's OpenAI-style endpoint).
+    "ollama": (getattr(config, "OLLAMA_URL", "http://localhost:11434/v1/chat/completions"), "OLLAMA_KEY",
+               "OLLAMA_MODELS"),
 }
 _empty = {}    # key -> how many empty replies in a row (rests grow: 2 min, 8 min, 32 min, 1 h)
 _resting = {}  # name or model -> time.monotonic() when it may be tried again
@@ -103,7 +106,9 @@ def free_targets(name, small=False, models=None):
             extra = {"reasoning_effort": "low"}   # quick answers for voice
         out.append({"url": url, "model": m, "who": f"{name.title()} {m}", "rest_key": key, "tools": True,
                     "short_tools": True, "max_tokens": 1024, "extra": extra, "drop_empty_params": name == "gemini",
-                    "timeout": (4, 15), "headers": _headers(name, getattr(config, key_name))})
+                    # A local model may need to load into the GPU first, so give it longer.
+                    "timeout": (2, 60) if name == "ollama" else (4, 15),
+                    "headers": _headers(name, getattr(config, key_name))})
     return out
 
 

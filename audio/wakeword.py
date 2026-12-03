@@ -121,7 +121,7 @@ def take_room_audio():
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
-EN_NAMES = (r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|"
+EN_NAMES = (r"(?:klaus|claus|klause|klouse|close|clause|jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|"
             r"ikari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
 AR_NAMES = r"(?:nour|noor|nur|nuur|noure|noura|noir|نور|نوور)"
 ARABIC_NAMES_EN = r"(?:هيكاري|هيكارى|هكاري|هيكارو)"

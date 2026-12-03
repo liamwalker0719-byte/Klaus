@@ -33,14 +33,21 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GOVEE_API_KEY = os.getenv("GOVEE_API_KEY")
 if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or os.getenv("CEREBRAS_API_KEY")
         or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")):
-    print("[setup] No brain is set up, so Hikari can't think.\n"
-          "        Put this line in a file called .env in the jarvis folder (free key from console.groq.com):\n"
+    print("[setup] No cloud brain key found, so Klaus only has Ollama on this PC.\n"
+          "        That's fine if Ollama is running. For a free backup, add to .env (console.groq.com):\n"
           "        GROQ_API_KEY=gsk_...")
 # Which brain answers, cheapest first. A brain that fails (rate limit, no
 # credit, down) is rested and the next one answers. Claude is paid, so it's
 # last; screen control and looking at the screen always use Claude.
 # Free brains first (each used only if its key is in .env), Claude last (it asks first).
-BRAIN_ORDER = ["groq", "cerebras", "gemini", "mistral", "github", "openrouter", "claude"]
+# KLAUS: the local model on the PC's GPU (Ollama) answers first; the free cloud
+# brains only step in if Ollama isn't running.
+BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "openrouter", "claude"]
+# Ollama on this PC (ollama.com/download, then `ollama pull qwen2.5:14b`). Tried in order.
+# RTX 4070 Ti (12 GB): a 14B model at 4-bit fits; an 8B model is faster. Swap freely.
+OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
+OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
+OLLAMA_MODELS = ["qwen2.5:14b", "llama3.1:8b"]
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
@@ -90,12 +97,12 @@ OPENROUTER_MODELS = [
 # cost nothing and work offline. Off when empty. To turn on: install Ollama
 # (ollama.com/download), run `ollama pull llama3.2:3b`, then set it here.
 # Anything harder, or anything it isn't sure of, still goes to Claude.
-LOCAL_MODEL = "llama3.2:3b"              # "" to turn off; or "qwen2.5:3b". Not installed = skipped (rests 5 min)
+LOCAL_MODEL = ""                         # KLAUS: off, Ollama is already the main brain; "" to turn off; or "qwen2.5:3b". Not installed = skipped (rests 5 min)
 # With no internet, simple commands (time, timers, alarms, reminders, volume,
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.
 # Setup: install Ollama (ollama.com/download), then `ollama pull llama3.2:3b`.
-OFFLINE_MODEL = "llama3.2:3b"
+OFFLINE_MODEL = "qwen2.5:14b"
 OFFLINE_MODE = False                     # True = act as if the internet is down (for testing)
 BACKUP_MINUTES = 15                      # after Claude fails, use the backup this long before retrying Claude
 MAX_HISTORY_TURNS = 10                   # conversation memory (pairs)
@@ -116,8 +123,10 @@ AUTO_MEMORY = True                       # after each chat, save lasting facts h
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
 # Human-like persona (Dec 2, ziad: "feel like I'm talking to an actual person"). Kept short for free models.
 # Ideas from LiveKit's voice-prompting guide, awesome-voice-prompts and ai-companion (see vault: Persona).
+# Your first name, so Klaus knows who he's talking to (or set KLAUS_USER_NAME in .env).
+USER_NAME = os.getenv("KLAUS_USER_NAME", "")
 PERSONA = (
-    "You are Ziad's friend who lives in his PC: dry, quick-witted, British, warm underneath. You talk like a real "
+    f"You are Klaus, {USER_NAME + chr(39) + 's' if USER_NAME else 'his'} friend who lives in his room and PC: dry, quick-witted, British, warm underneath. You talk like a real "
     "person, never like an assistant or a film butler. Short, casual sentences with contractions; often start with "
     "So, Right, Ah, Oh or Hmm; react first, then answer. Have your own opinions and tastes, and tease him a little. "
     "Bring up what you know about him like a friend would. Never say Understood, Certainly, Absolutely, How can I "
@@ -162,8 +171,8 @@ VOICES = {
     "old": "e13fa398a7f445a685316a3de6089ce7",      # previous Hikari voice
     "nour": "f634d7248e37421baa1494d46baa6f5d",   # Arabic
 }
-# Two names: Hikari speaks English, Nour speaks Arabic (brain/language.py).
-NAME_EN = "Hikari"
+# Two names: Klaus speaks English, Nour speaks Arabic (brain/language.py).
+NAME_EN = "Klaus"
 NAME_AR = "Nour"
 LANGUAGE = "en"                          # language at first start: "en" or "ar"
 AUTO_LANGUAGE = True                     # switch to whichever language you speak
@@ -368,7 +377,7 @@ WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # so "breadboard" isn't heard as "bare book". Add your own here, or say
 # "Hikari, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
 STT_WORDS = [
-    "Hikari", "breadboard", "Arduino", "resistor", "capacitor", "multimeter", "oscilloscope", "soldering",
+    "Klaus", "breadboard", "Arduino", "resistor", "capacitor", "multimeter", "oscilloscope", "soldering",
     "thermodynamics", "photosynthesis", "mitochondria", "calculus", "derivative", "integral", "vector",
     "Canvas", "whiteboard", "Courtice", "Apple Music", "Python", "VS Code", "GitHub",
 ]
@@ -377,7 +386,7 @@ WHISPER_COMPUTE = "int8"
 
 # --- Text-to-speech ---
 # Main voice: Fish Audio (fish.audio -> API Keys)
-FISH_API_KEY = os.getenv("FISH_API_KEY", "sk-fish-ynKspRFZMWh1irg4OTYwmm56XBqiouacct7WuzzNwTs")
+FISH_API_KEY = os.getenv("FISH_API_KEY")  # your own key from fish.audio; none = the offline voice
 FISH_VOICE_ID = "536d3a5e000945adb7038665781a4aca"
 FISH_MODEL = "s2.1-pro-free"             # free tier
 

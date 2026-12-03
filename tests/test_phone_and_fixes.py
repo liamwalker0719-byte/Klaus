@@ -323,7 +323,7 @@ def test_named_browser(monkeypatch):
 
 def test_free_providers_only_with_keys(monkeypatch):
     from brain import providers
-    for k in ("CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN"):
+    for k in ("CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "OLLAMA_KEY"):
         monkeypatch.setattr(config, k, None, raising=False)
     monkeypatch.setattr(config, "GROQ_API_KEY", "g")
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", None)
@@ -344,7 +344,8 @@ def test_chain_falls_through_to_next_free_provider(monkeypatch):
     from brain import backup, llm, providers
     monkeypatch.setattr(config, "GROQ_API_KEY", "g")
     monkeypatch.setattr(config, "CEREBRAS_API_KEY", "c")
-    for k in ("GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+    for k in ("GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY",
+              "OLLAMA_KEY"):
         monkeypatch.setattr(config, k, None, raising=False)
     providers._resting.clear()
     tried = []

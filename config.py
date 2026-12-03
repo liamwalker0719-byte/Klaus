@@ -47,15 +47,11 @@ BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "ope
 # qwen3.5:9b: about 7 GB, tool use and vision, fits the RTX 4070 Ti (12 GB) with room for context.
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
-<<<<<<< Updated upstream
-OLLAMA_MODELS = ["qwen2.5:14b", "llama3.1:8b"]
+OLLAMA_MODELS = ["qwen3.5:9b"]
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
 KLAUS_UI_PORT = 47400                    # http://localhost:47400/
 KLAUS_UI_OPEN = True                     # open it in its own window when Klaus starts
-=======
-OLLAMA_MODELS = ["qwen3.5:9b"]
->>>>>>> Stashed changes
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]

@@ -34,7 +34,9 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
 - Never commit keys, passwords or tokens. They go in `.env` (git-ignored); config.py reads them with
   `os.getenv` and no secret defaults. If you find a hard-coded key, remove it and say so.
 - Local first: Ollama answers before any cloud brain. Ask before adding anything that costs money.
-- Work on a branch and open a pull request. The owner reviews and merges; don't turn on auto-merge.
+- Work on a branch and open a pull request. Once the tests pass, Claude may merge its own PR itself
+  (the owner allowed this on 2026-12-03) and says what it merged. Don't merge if a test fails that the
+  change broke.
 - Run the tests (`python -m pytest -q tests`) before opening a PR and say what failed.
 - The Pi runs Python 3.11, so Pi/hub code doesn't need to stay Python 3.8 compatible.
 - Never push to the upstream repo (yadgv/Jarvis). Pulling ideas or fixes from it is fine.

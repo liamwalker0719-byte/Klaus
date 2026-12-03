@@ -48,6 +48,7 @@ BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "ope
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
 OLLAMA_MODELS = ["qwen3.5:9b"]
+OLLAMA_THINK = False                     # True = let the model "think" first (smarter, but many seconds slower)
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
 KLAUS_UI_PORT = 47400                    # http://localhost:47400/

@@ -12,6 +12,24 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
   strips, a motorized spring-roller blind (planned), later a robotic arm and a wrist watch.
 - **Govee lights** over LAN control (govee.py). **Bambu X2D** printer: read its status over local MQTT.
 
+## What's built (Dec 2026)
+- **Interface:** `ui/klaus.html` (the animated core), served and driven by `klaus_ui.py` on localhost:47400.
+- **Brain:** Ollama `qwen3.5:9b` first (thinking off for voice, `OLLAMA_THINK`); "think hard" sends
+  hard questions to Claude Code (`skills/claude_code.py`).
+- **Lights:** `govee.py` controls every Govee light by name or group ("strips purple", "ceiling off");
+  LAN when a light answers, else the cloud (`GOVEE_API_KEY`). The H6142 strips are cloud-only.
+  Nicknames: `GOVEE_NAMES` in `.env`.
+- **Wake-up alarm:** on the Pi hub (`hub/alarm_clock.py`), set by voice and saved in `~/.jarvis-hub/alarm.json`.
+  Rings "Rise and shine, sir." until the catchphrase "real eyes, realize, real lies", then a briefing
+  (weather, today's classes, what's due). Manual off: push button GPIO17 to ground.
+- **Room hub on the Pi:** `hub/nano_hub.py`, installed by `hub/install_nano.sh` (works on Raspberry Pi OS).
+  USB gooseneck mic + speakers on the 3.5 mm jack.
+- **School dashboard:** `dashboard.py` reads the Google Calendar iCal link (`CALENDAR_ICS_URLS`) and the
+  Canvas feed (`CANVAS_CALENDAR_FEED`); `klaus_ui.py` serves plain text at `/dashboard/today`,
+  `/dashboard/due`, `/dashboard/alert` (and `/dashboard.json`). `rainmeter/Klaus/Dashboard` is a ready-made
+  skin. The owner also has his own Rainmeter skins (in `Documents\Rainmeter\Skins`): to link one to
+  Klaus, give it a WebParser measure on one of those URLs (see the ready-made skin for the pattern).
+
 ## Rules
 - Never commit keys, passwords or tokens. They go in `.env` (git-ignored); config.py reads them with
   `os.getenv` and no secret defaults. If you find a hard-coded key, remove it and say so.

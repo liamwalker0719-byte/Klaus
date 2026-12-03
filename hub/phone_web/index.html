@@ -6,9 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Hikari">
+  <meta name="apple-mobile-web-app-title" content="Klaus">
   <meta name="theme-color" content="#06020a">
-  <title>Hikari</title>
+  <title>Klaus</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -257,7 +257,7 @@
 <body>
   <main class="app">
     <header>
-      <div class="brand">HIKARI</div>
+      <div class="brand">KLAUS</div>
       <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
     </header>
 
@@ -408,7 +408,7 @@
         }
       }
 
-      function askHikari(text) {
+      function askKlaus(text) {
         var clean = String(text || "").trim();
         if (!clean || busy) return;
 
@@ -484,7 +484,7 @@
         if (pendingText) {
           var retry = pendingText;
           pendingText = "";
-          askHikari(retry);
+          askKlaus(retry);
         }
       });
 
@@ -493,7 +493,7 @@
         var text = textInput.value.trim();
         if (!text) return;
         textInput.value = "";
-        askHikari(text);
+        askKlaus(text);
       });
 
       var SpeechRec = window.webkitSpeechRecognition || window.SpeechRecognition;
@@ -557,7 +557,7 @@
           resetMicUI();
           var spoken = (finalTranscript || interimTranscript).trim();
           if (spoken) {
-            askHikari(spoken);
+            askKlaus(spoken);
           } else if (!busy) {
             setState("idle");
           }

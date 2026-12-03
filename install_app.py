@@ -1,12 +1,12 @@
-"""Make Hikari an app you can open: a "Hikari" shortcut on the Desktop and in
+"""Make Klaus an app you can open: a "Klaus" shortcut on the Desktop and in
 the Start menu, with the orb as its icon. It opens the widget (gui.py) with no
 console window; everything that would have printed goes to jarvis.log.
 
     python install_app.py            add the shortcuts (asks about starting at login)
-    python install_app.py --login    ...and start Hikari when you log in too
+    python install_app.py --login    ...and start Klaus when you log in too
     python install_app.py remove     take the shortcuts away
 
-Run it once with the same Python you run Hikari with (python3.13 on this PC).
+Run it once with the same Python you run Klaus with (venv\Scripts\python.exe on this PC).
 Pin it to the taskbar by right-clicking the Start menu entry.
 """
 import os
@@ -17,8 +17,8 @@ import autostart
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(HERE, "jarvis.ico")
-NAME = "Hikari.lnk"
-OLD_NAMES = ("Jarvis.lnk",)   # shortcuts from before the rename, removed on install
+NAME = "Klaus.lnk"
+OLD_NAMES = ("Jarvis.lnk", "Hikari.lnk")   # shortcuts from before the rename, removed on install
 
 # Makes one .lnk with Windows' own shortcut maker. Values come in through
 # environment variables, so paths with spaces or quotes need no escaping.
@@ -31,7 +31,7 @@ $s.TargetPath = $env:J_TARGET
 $s.Arguments = $env:J_ARGS
 $s.WorkingDirectory = $env:J_WORKDIR
 $s.IconLocation = $env:J_ICON
-$s.Description = 'Hikari, your voice assistant'
+$s.Description = 'Klaus, your voice assistant'
 $s.Save()
 Write-Output $path
 """
@@ -95,7 +95,7 @@ def make_shortcut(folder: str) -> str:
 
 def install(login=None) -> list:
     if sys.platform != "win32":
-        return ["The Hikari app shortcut is for Windows. On the Pi, use deploy/install_pi.sh."]
+        return ["The Klaus app shortcut is for Windows. On the Pi, use deploy/install_pi.sh."]
     lines = []
     if not os.path.exists(ICON):
         try:
@@ -107,12 +107,12 @@ def install(login=None) -> list:
     lines += _remove_old()
     if login is None:
         try:
-            login = input("Start Hikari when you log in to Windows? [y/N] ").strip().lower().startswith("y")
+            login = input("Start Klaus when you log in to Windows? [y/N] ").strip().lower().startswith("y")
         except EOFError:
             login = False
     if login:
         lines.append(autostart.turn_on())
-    lines.append("Done. Open Hikari from the Desktop or the Start menu; the log is in jarvis.log.")
+    lines.append("Done. Open Klaus from the Desktop or the Start menu; the log is in jarvis.log.")
     return lines
 
 
@@ -134,7 +134,7 @@ def remove() -> list:
         if os.path.exists(path):
             os.remove(path)
             lines.append(f"Removed {path}")
-    return lines + ["The Hikari shortcuts are gone (starting at login is unchanged: python autostart.py off)."]
+    return lines + ["The Klaus shortcuts are gone (starting at login is unchanged: python autostart.py off)."]
 
 
 if __name__ == "__main__":

@@ -17,6 +17,17 @@ def test_on_and_off(tmp_path, monkeypatch):
     autostart.turn_off()  # already off: no error
 
 
+def test_old_hikari_startup_file_becomes_klaus(tmp_path, monkeypatch):
+    monkeypatch.setattr(autostart.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    os.makedirs(autostart.startup_folder())
+    old = os.path.join(autostart.startup_folder(), "Hikari.vbs")
+    open(old, "w").write("' old")
+    assert autostart.is_on()                                   # still on, under the new name
+    assert os.path.basename(autostart.shortcut_path()) == "Klaus.vbs"
+    assert os.path.exists(autostart.shortcut_path()) and not os.path.exists(old)   # never starts twice
+
+
 def test_windows_only(tmp_path, monkeypatch):
     monkeypatch.setattr(autostart.sys, "platform", "linux")
     monkeypatch.setenv("APPDATA", str(tmp_path))

@@ -108,7 +108,7 @@ Klaus appears as a small orb of particles in the top-right corner, on top of you
 ```
 python install_app.py
 ```
-It adds a shortcut (still named **Hikari**) with the orb icon to your Desktop and Start menu
+It adds a **Klaus** shortcut with the orb icon to your Desktop and Start menu
 (right-click the Start menu entry to pin it to the taskbar), and asks whether to
 start Klaus when you log in. It opens with no console window; everything goes to
 `jarvis.log`. Opening it again while it's running does nothing, so two Jarvises
@@ -148,7 +148,7 @@ If it doesn't appear, the terminal prints why (lines starting with `[gui]`).
 **Start with Windows:** right-click the orb and tick **Start with Windows**, say "Klaus, start
 when I log in", or run `python autostart.py on`. The widget then starts at every login with no
 console window (its output goes to `jarvis.log`). To stop: untick it, run `python autostart.py off`,
-or switch off "Hikari" (the startup file's old name) in Task Manager > Startup apps.
+or switch off "Klaus" in Task Manager > Startup apps.
 
 
 **Shortcuts (from any app):** `Ctrl+Alt+J` opens the text box so you can type to him straight away (press it again to put it away), and `Ctrl+Alt+H` shows or hides the whole text panel. Change them in Settings > Look (e.g. `ctrl+shift+k`, `f8`).
@@ -429,14 +429,14 @@ lamps in parallel"). The side panel lists the working, one line per step.
 Ask "what's on my screen?", "read me this error", "what does this page say?" or
 "check the code of this page". Klaus reads it as text, all on your PC:
 
-- **Web pages**, through the small **Hikari eyes** browser extension: the page's
+- **Web pages**, through the small **Klaus eyes** browser extension: the page's
   address, its text, what you've selected, and its HTML code when you ask (saved in
   Documents/Jarvis Docs). It also lets "brief this article" read pages you're signed in to.
   Install once in Brave, Chrome or Edge: open `brave://extensions` (or `chrome://extensions`,
   `edge://extensions`), turn on **Developer mode**, click **Load unpacked**, pick the
-  `browser_extension` folder. The log says `[browser] Hikari eyes extension connected` once it
+  `browser_extension` folder. The log says `[browser] Klaus eyes extension connected` once it
   works, and the extension's toolbar icon shows a green **ON** badge (grey **OFF** means it can't
-  reach Klaus). If it says `no word from the Hikari eyes extension`, click the extension's reload
+  reach Klaus). If it says `no word from the Klaus eyes extension`, click the extension's reload
   button and reload the page. Without the extension, Klaus copies the page's address and downloads
   it (public pages), or reads the text the browser shows.
 - **Other apps** (Word, VS Code, error boxes, Settings): the text the app itself shows,
@@ -456,7 +456,7 @@ The text goes to the free models. Only for understanding an image itself does he
 
 Ask "where's the export button?" or "show me how to add slide numbers" and a glowing cyan arrow glides to it, rings it and labels it. It's Klaus's own pointer: a see-through, click-through layer on top of the screen, so your mouse is never moved and you can keep clicking through it. "Show me how to make a new file in this project" (or "walk me through...", "how do I ... in VS Code") starts a walkthrough: a free model plans the steps from the buttons it can see, the pointer glides to step 1 and Klaus says it, then waits. When you click the thing it's ringing (or press Enter on a "type it in" step), it moves on by itself to the next step and says that one, with no model call. You can still say "next", "go back" to see one again, or "got it" to put the pointer away. If Klaus already answered with plain steps, "can you use your pointer?" walks you through that same task.
 
-It finds things for free on your PC: the Hikari eyes extension for web pages (reload it once in brave://extensions to get version 1.2), Windows UI Automation for apps, and Windows OCR for anything else. Turn it off with `POINTER = False` in config.py.
+It finds things for free on your PC: the Klaus eyes extension for web pages (reload it once in brave://extensions to get version 1.2), Windows UI Automation for apps, and Windows OCR for anything else. Turn it off with `POINTER = False` in config.py.
 
 To check it works, say "show me your pointer": the arrow appears in the middle of the screen for a few seconds. If it doesn't, the `[pointer]` lines in jarvis.log say why (the pointer window prints everything it does there).
 ## Split screen

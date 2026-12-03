@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Hikari room hub on a Jetson Nano (JetPack 4 / Ubuntu 18.04) or a Pi.
-# One command on the Nano:
+# Klaus room hub on a Raspberry Pi (Raspberry Pi OS 64-bit) or a Jetson Nano (Ubuntu 18.04).
+# One command on the Pi:
 #   wget -qO- https://raw.githubusercontent.com/liamwalker0719-byte/Klaus/main/hub/install_nano.sh | bash
 # Run it again any time to update.
 set -euo pipefail
@@ -9,11 +9,19 @@ VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
+# The Nano (Ubuntu 18.04) needs Python 3.8 added; Raspberry Pi OS already has a newer Python 3,
+# plus gpiozero for the alarm's off button.
+if apt-cache show python3.8 >/dev/null 2>&1 && ! python3 -c 'import sys; exit(sys.version_info < (3, 8))'; then
+  PY=python3.8; PYPKGS="python3.8 python3.8-venv python3.8-dev"; SYSPKGS=""
+else
+  PY=python3; PYPKGS="python3-venv python3-dev python3-gpiozero python3-lgpio"; SYSPKGS="--system-site-packages"
+fi
+sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools $PYPKGS
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
+sudo usermod -aG gpio "$USER" 2>/dev/null || true  # the alarm's off button (hub/alarm_clock.py)
 
-echo "== 2/5 Hikari code"
+echo "== 2/5 Klaus code"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/liamwalker0719-byte/Klaus.git "$DIR"; fi
 # Stand on the newest release (tested), not whatever is on main. After this the hub
 # updates itself every night at 3 and when you say "update yourself" (updater.py).
@@ -23,7 +31,7 @@ if [ -n "$TAG" ]; then git -C "$DIR" merge -q --ff-only "$TAG" 2>/dev/null || tr
 
 echo "== 3/5 Python packages (a few minutes)"
 mkdir -p "$HOME/.jarvis-hub"
-[ -x "$VENV/bin/python" ] || python3.8 -m venv "$VENV"
+[ -x "$VENV/bin/python" ] || $PY -m venv $SYSPKGS "$VENV"
 "$VENV/bin/python" -m pip install -q --upgrade pip
 "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
@@ -68,5 +76,5 @@ sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
 echo
-echo "Done. Say \"Hey Hikari\"."
+echo "Done. Say \"Hey Klaus\". Set your alarm with \"Klaus, set my alarm for 7:30 on weekdays\"."
 echo "Live log:  journalctl -u jarvis-hub -f"

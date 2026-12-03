@@ -378,7 +378,7 @@ def wait_for_trigger(stream):
     ui_events.emit("status", "idle")
     ducking.restore()  # conversation over: music back up
     if config.MODE == "wake":
-        print("\n[waiting for 'Hey Hikari'...]")
+        print("\n[waiting for 'Hey Klaus'...]")
         return wait_for_wake_word(stream, poll=ui_events.poll) or ("wake", None)
     stream.stop()
     try:
@@ -428,9 +428,9 @@ def main():
     self_suggest.start()  # weekly ideas for upgrading himself, sent to his phone
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
-    print("HIKARI online.")
+    print("KLAUS online.")
     startup.mark("online")
-    say("Hikari online. At your service, sir.")
+    say(config.GREETING)
     import updater
     note = updater.pop_note()
     if note:

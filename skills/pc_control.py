@@ -60,6 +60,9 @@ def open_app(a):
     if re.fullmatch(r"(?:the |your |my )?(?:jarvis'?s? |microsoft |ms )?(?:white ?board|drawing board|board)(?: app)?", name):
         from skills import whiteboard
         return whiteboard.whiteboard_step({"action": "open"})
+    if re.fullmatch(r"(?:the |your |my )?(?:klaus'?s? )?(?:ui|u i|interface|core|orb)(?: window)?", name):
+        import klaus_ui
+        return klaus_ui.open_window()
     apps = {_norm(k): v for k, v in config.APPS.items()}
     target = apps.get(name)
     from skills import quick_actions

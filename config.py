@@ -180,6 +180,7 @@ VOICES = {
 }
 # Two names: Klaus speaks English, Nour speaks Arabic (brain/language.py).
 NAME_EN = "Klaus"
+GREETING = "Klaus, at your service, sir."   # said once when he starts
 NAME_AR = "Nour"
 LANGUAGE = "en"                          # language at first start: "en" or "ar"
 AUTO_LANGUAGE = True                     # switch to whichever language you speak
@@ -306,7 +307,7 @@ DICTATION_KEY = "f9"
 
 # --- Activation ---
 # "enter" = press Enter to talk (easy testing)
-# "wake"  = say "Hey Hikari"
+# "wake"  = say "Hey Klaus"
 MODE = "wake"
 WAKE_WORD_MODEL = "hey_jarvis"
 # Your own trained wake words ("Hey Nour", "Hey Hikari"): put the .onnx files in

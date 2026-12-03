@@ -17,7 +17,7 @@ import requests
 import sounddevice as sd
 
 import config
-from audio import echo
+from audio import echo, voice_fx
 from brain import language, network, settings, textfix
 
 # Only one thing talks at a time (e.g. a timer going off while Hikari is mid-sentence).
@@ -251,10 +251,11 @@ def _synth_kokoro(text: str, voice: str = None):
         if model is None:
             return None
         # bm_/bf_ voices are British, am_/af_ American.
-        samples, rate = model.create(text, voice=voice, speed=settings.speed(),
+        speed = min(2.0, settings.speed() * voice_fx.speed_boost())   # the effect slows it down again
+        samples, rate = model.create(text, voice=voice, speed=speed,
                                      lang="en-gb" if voice.startswith("b") else "en-us")
         audio = (np.clip(np.asarray(samples, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
-        return audio, rate
+        return voice_fx.apply(audio, rate)
     except Exception as e:
         print(f"[tts] Kokoro failed ({e}); using Piper.")
         return None

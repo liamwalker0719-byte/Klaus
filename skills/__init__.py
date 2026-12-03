@@ -209,7 +209,7 @@ APP_STATUS = _re.compile(r"\b(?:(?:any|an|the|get|some|for) (?:update|progress|s
                          r"make|working)\b|\bwhat(?:'s| is) (?:going on|happening) with (?:that|the|my) "
                          r"(?:app|build|project)\b", _re.I)
 THINK = _re.compile(r"\b(think (?:really |very |long and )?hard|think (?:it |this |that )?(?:through|properly|deeply)|"
-                    r"ask claude|use claude|big brain)\b", _re.I)
+                    r"(?:ask|use) (?:claude|opus|sonnet|haiku)|big brain)\b", _re.I)
 _THINK_YES = _re.compile(r"\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|go for it|do it|please|send it|fire away|"
                          r"alright|all right|of course|why not|definitely|absolutely)\b", _re.I)
 _THINK_NO = _re.compile(r"\b(no|nope|nah|don't|do not|never mind|nevermind|cancel|forget it|not now|skip it)\b", _re.I)

@@ -161,6 +161,42 @@ def test_think_hard_tool_is_picked():
     assert "think_hard" not in skills.FOLLOW_UPS
 
 
+def test_think_hard_picks_the_model_for_the_question(monkeypatch):
+    monkeypatch.setattr(claude_code, "THINK_MODEL", "auto")
+    pick = claude_code.pick_model
+    assert pick("think hard about the inverse kinematics of a 3 link arm") == "opus"
+    assert pick("think really hard: is P = NP") == "opus"
+    assert pick("ask claude " + "word " * 50) == "opus"                    # long, detailed question
+    assert pick("ask claude what is the capital of Australia") == "haiku"
+    assert pick("ask claude which laptop I should buy for uni") == "sonnet"
+    assert pick("ask opus what is 2 plus 2") == "opus"                      # a named model always wins
+    assert pick("use haiku to think through my essay plan") == "haiku"
+    monkeypatch.setattr(claude_code, "THINK_MODEL", "sonnet")              # fixed in config: no picking
+    assert pick("think really hard about a proof") == "sonnet"
+
+
+def test_think_hard_passes_the_picked_model_to_claude_code(monkeypatch, tmp_path):
+    monkeypatch.setattr(claude_code, "THINK_MODEL", "auto")
+    monkeypatch.setattr(claude_code.config, "MEMORY_DIR", str(tmp_path))
+    seen = {}
+
+    class Out:
+        stdout, stderr, returncode = '{"result": "Canberra, sir."}', "", 0
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        return Out()
+
+    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    assert claude_code._ask_think("what is the capital of Australia")[0] == "Canberra, sir."
+    assert seen["cmd"][seen["cmd"].index("--model") + 1] == "haiku"
+
+
+def test_naming_a_model_routes_to_think_hard(monkeypatch, tmp_path):
+    think_setup(monkeypatch, tmp_path)
+    assert any(n == "think_hard" for n, _ in skills.route("ask opus whether this circuit is stable")["direct"])
+
+
 def test_hub_says_pc_is_off_when_asked_to_think_hard():
     import importlib, sys, os
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hub"))

@@ -18,6 +18,16 @@ class FakeKokoro:
 def use(monkeypatch, name, tmp_path):
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
     monkeypatch.setattr(config, "OFFLINE_VOICE", name)
+    monkeypatch.setattr(config, "VOICE_FX", "", raising=False)   # the plain voice (effects: test_voice_fx.py)
+
+
+def test_kokoro_goes_through_the_voice_effect(monkeypatch, tmp_path):
+    use(monkeypatch, "michael", tmp_path)
+    monkeypatch.setattr(config, "VOICE_FX", "ultron")
+    fake = FakeKokoro()
+    monkeypatch.setattr(tts, "_kokoro", fake)
+    audio, rate = tts._synth_local("Good evening, sir.")
+    assert rate == 24000 and len(audio) > 4   # pitched down, with the echo tail
 
 
 def test_kokoro_used_first(monkeypatch, tmp_path):

@@ -403,9 +403,9 @@ PIPER_VOICE = os.path.join(os.path.dirname(__file__), "voices", "en_GB-alan-medi
 # first with:  python try_voices.py     (or just one: python try_voices.py fable)
 # Kokoro voices sound the most natural (needs pip install kokoro-onnx); Piper
 # ones are lighter but more robotic. Each downloads into ./voices the first time.
-OFFLINE_VOICE = "onyx"                   # Kokoro's deepest American man: the base for the Ultron sound
-VOICE_FX = "ultron"                      # effect on the Kokoro voice (audio/voice_fx.py): "ultron", "ultron_machine",
-                                         # "ultron_light", or "" for the plain voice
+OFFLINE_VOICE = "daniel"                 # crisp British man: the base for the JARVIS sound ("onyx" for Ultron)
+VOICE_FX = "jarvis"                      # effect on the Kokoro voice (audio/voice_fx.py): "jarvis", "ultron",
+                                         # "ultron_machine", "ultron_light", or "" for the plain voice
 OFFLINE_VOICE_QUALITY = "best"           # Kokoro model: "best" (~310 MB, smoothest) or "small" (~90 MB)
 OFFLINE_VOICES = {
     # Kokoro, British men (the Hikari-like ones)

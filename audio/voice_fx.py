@@ -31,6 +31,9 @@ PRESETS = {
                            ring_mix=0.2, ring_hz=50.0, comb_mix=0.45, comb_ms=5.0, echo_mix=0.18, echo_ms=110.0),
     # the first, subtle version
     "ultron_light": dict(_PLAIN, pitch=0.9, ring_mix=0.18, comb_mix=0.35, echo_mix=0.18),
+    # a calm British AI: the voice as it is, a faint digital sheen and a small room
+    "jarvis": dict(_PLAIN, pitch=0.97, double_mix=0.12, double_pitch=1.01, comb_mix=0.12, comb_ms=3.0,
+                   echo_mix=0.08, echo_ms=60.0),
 }
 
 

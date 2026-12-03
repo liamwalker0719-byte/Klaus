@@ -79,7 +79,7 @@ def test_web_app_static_routes_and_404(tmp_path):
         with urllib.request.urlopen(base + "/manifest.json", timeout=5) as r:
             assert r.status == 200
             manifest = json.loads(r.read())
-            assert isinstance(manifest, dict) and manifest.get("name") == "Hikari"
+            assert isinstance(manifest, dict) and manifest.get("name") == "Klaus"
 
         with urllib.request.urlopen(base + "/icon.svg", timeout=5) as r:
             assert r.status == 200

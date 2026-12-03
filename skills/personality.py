@@ -26,7 +26,7 @@ SKILLS = [
         "name": "change_setting",
         "description": (
             "Change how you talk when he asks: setting 'style' (butler, casual, brief, formal, playful), "
-            "'length' (short, normal, long), 'call_me' (what to call him, e.g. 'Ziad', 'boss', or 'nothing'), "
+            "'length' (short, normal, long), 'call_me' (what to call him, e.g. his first name, 'boss', or 'nothing'), "
             "'speed' (speaking speed, 0.7-1.5, 1 is normal; 'a bit faster' is about +0.15), "
             "'voice' (a voice name from get_settings), 'offline_voice' (the voice used with no internet, "
             "a name from get_settings), or 'reset' to go back to the defaults. "

@@ -30,7 +30,7 @@ _GENERIC = re.compile(
 _DECLINE = re.compile(r"^\W*(?:no|nah|nope|neither|none(?: of (?:them|those))?|not (?:really|those|now)|"
                       r"something else|anything|whatever|random|surprise me|you (?:pick|choose)|"
                       r"just (?:play|put on|resume) (?:something|anything|whatever|music|what was on))\b", re.I)
-_ALIASES = {"quran": ("koran", "quoran", "kuran", "qur'an", "qoran")}
+_ALIASES = {}
 _ORDINALS = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "fourth": 3, "last": -1}
 _COMMON = {"playlist", "music", "songs", "mix"}
 
@@ -71,7 +71,7 @@ def _key(name):
 
 
 def pick_playlist(text: str):
-    """Which of his playlists he named in text ("Performative", "the Quran one", "the first one"), or None."""
+    """Which of his playlists he named in text ("Performative", "the gym one", "the first one"), or None."""
     names = all_playlists()
     said = re.findall(r"[a-z0-9']+", (text or "").lower())
     found = []
@@ -84,7 +84,7 @@ def pick_playlist(text: str):
             if opt in grams or difflib.get_close_matches(opt, grams, n=1, cutoff=0.8):
                 found.append(name)
                 break
-    if len(found) > 1:   # "the Quran playlist": "playlist" is the common word, Quran is the name
+    if len(found) > 1:   # "the gym playlist": "playlist" is the common word, gym is the name
         found = [n for n in found if " ".join(_key(n)) not in _COMMON] or found
     if found:
         return found[0]
@@ -110,13 +110,13 @@ def answer_offer(text: str):
 
 
 _NAMED = re.compile(
-    r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|hikari|nour)\W*)?(?:(?:can|could|would|will) you |please |i (?:want|need) (?:you )?to |"
+    r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|hikari|klaus)\W*)?(?:(?:can|could|would|will) you |please |i (?:want|need) (?:you )?to |"
     r"i wanna |let'?s |go ahead and |just )?(?:play|put on|start|throw on|blast|shuffle)(?: me| us)? (?:my |the |our )?"
     r"(.+?)(?: play ?list)(?: on (?:apple music|youtube))?(?: (?:please|now|jarvis|hikari))*\W*$", re.I)
 
 
 def playlist_request(text: str):
-    """ "Play my gym playlist", "put on the Quran playlist", "shuffle my Performative playlist": the name
+    """ "Play my gym playlist", "put on the study playlist", "shuffle my Performative playlist": the name
     (his saved spelling when it's one of his), or None. Used to play it straight away, with no model."""
     m = _NAMED.match(text or "")
     if not m:

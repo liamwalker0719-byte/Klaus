@@ -111,8 +111,7 @@ def _finish():
         memory._write(FLASHCARDS, saved[-60:])
     _quiz.update(cards=[], i=0)
     extra = (" The ones he missed are saved: he can say 'quiz me on the ones I got wrong'." if missed else "")
-    return (f"Quiz over: {right} out of {total} right.{extra} Tell him the score with a word of encouragement, "
-            f"ending with {BLESSING}.")
+    return (f"Quiz over: {right} out of {total} right.{extra} Tell him the score with a word of encouragement.")
 
 
 # ---------- Pomodoro and focus ----------
@@ -187,15 +186,9 @@ def _run(p, focus_min, break_min, focus_guard):
     _say(session_done_line(p.rounds))
 
 
-BLESSING = "الله يوفقك"
-
-
 def session_done_line(rounds: int) -> str:
-    """The end of a study session, with "الله يوفقك" (may God grant you success)."""
-    from brain import language
-    if language.current() == "ar":
-        return f"خلصت الجلسة: {rounds} {'جولات' if 3 <= rounds <= 10 else 'جولة'}. أحسنت، {BLESSING}."
-    return f"That's the whole session, sir: {rounds} round{'s' * (rounds > 1)} done. Well worked. {BLESSING}."
+    """The end of a study session."""
+    return f"That's the whole session, sir: {rounds} round{'s' * (rounds > 1)} done. Well worked."
 
 
 def _mins(m):
@@ -210,8 +203,7 @@ def pomodoro(a):
             return "No study session is running."
         _pom.stop.set()
         _pom.phase = ""
-        return (f"Study session stopped after {_pom.round} round{'s' * (_pom.round != 1)}. "
-                f"End your reply with {BLESSING}.")
+        return (f"Study session stopped after {_pom.round} round{'s' * (_pom.round != 1)}.")
     if action == "status":
         if not _pom.phase:
             return "No study session is running."

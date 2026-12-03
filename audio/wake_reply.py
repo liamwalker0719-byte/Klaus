@@ -17,8 +17,7 @@ import sounddevice as sd
 
 import config
 
-PHRASES = ("Sir?", "Yes, sir?")  # short: ziad asked for just these (Dec 1)
-ARABIC_PHRASES = ("نعم؟", "نعم سيدي؟")
+PHRASES = ("Sir?", "Yes, sir?")  # short on purpose
 CACHE_DIR = os.path.join(config.MEMORY_DIR, "wake_replies")
 
 _clips = {}            # phrase -> (int16 audio, rate)
@@ -28,22 +27,17 @@ _last = None
 _echo = False          # a reply was just said: the mic heard it too
 
 
-def phrases(lang: str = None):
-    """The replies for the language he's speaking now (Nour answers in Arabic)."""
-    from brain import language
-    if (lang or language.current()) == "ar":
-        return tuple(getattr(config, "WAKE_REPLIES_AR", None) or ARABIC_PHRASES)
+def phrases():
     return tuple(getattr(config, "WAKE_REPLIES", None) or PHRASES)
 
 
 def all_phrases():
-    return phrases("en") + phrases("ar")
+    return phrases()
 
 
 def _voice_key():
     from brain import settings
-    voices = getattr(config, "VOICES", {}) or {}
-    return f"{settings.voice_id()}|{voices.get(getattr(config, 'ARABIC_VOICE', 'nour'), '')}|{settings.speed()}"
+    return f"{settings.voice_id()}|{getattr(config, 'VOICE_FX', '')}|{settings.speed()}"
 
 
 def _path(phrase, key):
@@ -155,7 +149,7 @@ def play() -> float:
 
 
 def _words(text):
-    return re.sub(r"[^a-z' \u0620-\u064a]+", " ", (text or "").lower()).split()
+    return re.sub(r"[^a-z' ]+", " ", (text or "").lower()).split()
 
 
 def strip_echo(text: str) -> str:

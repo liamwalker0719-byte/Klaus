@@ -199,9 +199,9 @@ def test_no_email_lookup_without_asking_or_a_password():
 
 def test_hub_wakes_on_his_names():
     nano = _nano()
-    for said in ("Hikari.", "Hey Hikari!", "Nour?", "hey jarvis", "نور"):
+    for said in ("Hikari.", "Hey Hikari!", "Klaus?", "hey jarvis", "Hey Klaus."):
         assert nano.is_name(said), said
-    for said in ("You too.", "What's the weather like?", "Hikari what time is it"):
+    for said in ("You too.", "What's the weather like?", "Hikari what time is it", "Nour?"):
         assert not nano.is_name(said), said
 
 
@@ -230,22 +230,14 @@ def test_hub_falls_back_to_the_calendar_links_in_config():
 
 def test_more_ways_his_name_is_heard():
     nano = _nano()
-    for said in ("Kari", "Ykorri?", "Ikori?", "nor", "Нор.", "Noor."):
+    for said in ("Kari", "Ykorri?", "Ikori?", "Claus."):
         assert nano.is_name(said), said
 
 
-def test_prayer_questions_get_prayer_times_not_the_clock(monkeypatch):
+def test_prayer_times_are_gone():
     nano = _nano()
-    days = {"30-11-2026": {"Fajr": "05:59", "Dhuhr": "11:58", "Asr": "14:16", "Maghrib": "16:40", "Isha": "18:10"},
-            "01-12-2026": {"Fajr": "06:00", "Dhuhr": "11:58", "Asr": "14:16", "Maghrib": "16:40", "Isha": "18:10"}}
-    monkeypatch.setattr(nano, "prayer_times", lambda day: days[day.strftime("%d-%m-%Y")])
-    now = datetime(2026, 11, 30, 20, 49)
-    assert nano.fixed_command("What time is Fajr?", now=now) == "Fajr is at 6:00 AM tomorrow, sir."
-    assert nano.fixed_command("What time is the next prayer?", now=now) == \
-        "The next prayer is Fajr at 6:00 AM tomorrow, sir."
-    assert nano.fixed_command("when is asr", now=datetime(2026, 11, 30, 9)) == "Asr is at 2:16 PM, sir."
-    assert nano.fixed_command("next prayer", now=datetime(2026, 11, 30, 12)) == \
-        "The next prayer is Asr at 2:16 PM, sir."
+    assert not hasattr(nano, "prayer_times")
+    assert nano.fixed_command("what time is it", now=datetime(2026, 11, 30, 20, 49)) == "It's 8:49 PM, sir."
 
 
 def test_can_you_turn_my_lights_off():
@@ -307,7 +299,8 @@ def test_name_at_the_start_of_a_sentence():
     assert nano.name_then_request("Hikari, turn the lights off.") == "turn the lights off"
     assert nano.name_then_request("Hikari, Hikari won't move.") == "won't move"
     assert nano.name_then_request("I'm Kari.") == ""
-    assert nano.name_then_request("Nur") == ""
+    assert nano.name_then_request("Klaus") == ""
+    assert nano.name_then_request("Klaus, lights off") == "lights off"
     assert nano.name_then_request("there are lumber vessels") is None
     assert nano.name_then_request("Corey right") is None
 

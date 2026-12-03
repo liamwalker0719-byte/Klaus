@@ -1,7 +1,7 @@
-# Hikari on the iPhone (Siri Shortcut)
+# Klaus on the iPhone (Siri Shortcut)
 
 The room hub answers the phone on port 47332. It does lights, music and routines itself,
-and passes everything else to PC Hikari when the PC is on, or to the free brains when it's off.
+and passes everything else to PC Klaus when the PC is on, or to the free brains when it's off.
 
 ## 1. Find the token (once)
 
@@ -24,7 +24,7 @@ Nano's address (100.x.x.x). At home without Tailscale, the Nano's Wi-Fi address 
 
 ## 3. Make the Shortcut
 
-In the Shortcuts app, new shortcut named **Hikari**:
+In the Shortcuts app, new shortcut named **Klaus**:
 
 1. **Dictate Text** (stop listening: After Pause).
 2. **Get Contents of URL**: `http://100.x.x.x:47332/ask`, Method **POST**,
@@ -33,7 +33,7 @@ In the Shortcuts app, new shortcut named **Hikari**:
 3. **Get Dictionary Value** `reply` from *Contents of URL*.
 4. **Speak Text** *Dictionary Value* (or **Show Result**).
 
-Say **"Hey Siri, Hikari"**, then talk. Add it to the Action Button or Back Tap
+Say **"Hey Siri, Klaus"**, then talk. Add it to the Action Button or Back Tap
 (Settings > Accessibility > Touch > Back Tap) for one press.
 
 ## 4. Web app

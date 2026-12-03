@@ -85,7 +85,7 @@ def free_keys() -> dict:
 
 
 def facts() -> list:
-    """What Hikari knows about Ziad, so the hub can use it while the PC is off."""
+    """What Klaus knows about him, so the hub can use it while the PC is off."""
     try:
         from brain import memory
         return memory.load_facts()[-300:]

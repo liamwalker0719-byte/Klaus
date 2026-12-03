@@ -42,9 +42,8 @@ from audio.recorder import calibrate, chime, open_stream, record_until_silence
 from audio.stt import transcribe
 from audio.tts import speak
 from audio import ducking, smart_turn, wake_reply
-from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
-from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, system, timers
+from skills import briefing, habits, jobs, mcp_tools, modes, reminders, self_suggest, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
@@ -64,7 +63,7 @@ EXIT_PHRASES = {
     "goodbye", "bye", "good bye", "shut down", "shutdown", "power down",
     "power off", "turn off", "go to sleep",
 }
-FILLER = {"okay", "ok", "please", "now", "alright", "hey", "jarvis", "hikari", "nour", "you", "can",
+FILLER = {"okay", "ok", "please", "now", "alright", "hey", "jarvis", "hikari", "klaus", "you", "can",
           "then", "so", "well", "thanks", "thank", "right", "just", "yes", "yeah", "and"}
 # Said after a reply without the wake word, these just end the conversation
 # quietly ("I understand" to someone else used to get a reply, or worse).
@@ -72,7 +71,6 @@ ACKNOWLEDGEMENTS = {
     "i understand", "understood", "i see", "ok", "okay", "cool", "nice", "great", "got it",
     "thanks", "thank you", "alright", "yeah", "yes", "no", "mm", "hmm", "uh huh", "right",
     "sure", "fine", "perfect", "good", "awesome", "oh", "ah", "wow", "lol", "same", "true",
-    "تمام", "طيب", "اوكي", "ماشي", "حلو", "نعم", "لا", "ايوه", "اه", "فهمت", "زين", "اوك",
 }
 # Short replies that answer his question rather than end the conversation.
 ANSWERS = {"yes", "no", "yeah", "yep", "nope", "sure", "ok", "okay", "do it", "go ahead", "send it",
@@ -93,7 +91,7 @@ def followup_options(followup: bool) -> dict:
 
 
 def is_acknowledgement(said: str) -> bool:
-    words = [w for w in said.split() if w not in ("jarvis", "hikari", "nour", "sir")]
+    words = [w for w in said.split() if w not in ("jarvis", "hikari", "klaus", "sir")]
     return not words or " ".join(words) in ACKNOWLEDGEMENTS
 
 
@@ -105,15 +103,13 @@ CLOSERS = {
     "bye", "goodbye", "good bye", "see you", "see ya", "later", "talk later", "stop listening",
     "it's okay", "it's ok", "it's fine", "that's fine", "we're good", "i'm all set", "all set", "nothing else",
     "that's all for now", "no that's it", "that's enough",
-    "شكرا", "شكرا لك", "شكرا جزيلا", "خلاص", "مع السلامة", "بس كذا", "هذا كل شيء", "ما في شي",
 }
 # The answer to "anything else?" that still ends it, even right after he asked a question.
 FINAL_CLOSERS = {"that's everything", "that's all", "that's it", "that is all", "that'll be all", "nothing",
                  "nothing else", "no thanks", "no thank you", "i'm good", "im good", "i'm done", "all good",
                  "it's okay", "it's ok", "it's fine", "we're good", "i'm all set", "all set", "never mind",
-                 "nevermind", "bye", "goodbye", "see you", "see ya", "that's all for now", "no that's it",
-                 "خلاص", "مع السلامة", "بس كذا", "هذا كل شيء", "ما في شي"}
-CLOSE_WORDS = {"jarvis", "hikari", "nour", "يا", "نور", "sir", "ok", "okay", "alright", "cool", "great", "perfect", "that's", "for", "now",
+                 "nevermind", "bye", "goodbye", "see you", "see ya", "that's all for now", "no that's it"}
+CLOSE_WORDS = {"jarvis", "hikari", "klaus", "sir", "ok", "okay", "alright", "cool", "great", "perfect", "that's", "for", "now",
                "then", "so", "yeah", "no", "awesome", "nice", "good"}
 
 
@@ -129,8 +125,6 @@ def is_closer(said: str) -> bool:
 
 
 def sign_off(said: str) -> str:
-    if language.current() == "ar":
-        return "العفو." if "شكر" in said else "تحت أمرك."
     return "Anytime, sir." if "thank" in said or "cheers" in said else "Very good, sir."
 
 
@@ -165,14 +159,14 @@ RESET_PHRASES = {"new conversation", "start over", "start a new conversation"}
 
 # His name as Whisper sometimes hears it ("Travis", "Jervis").
 NAME_WORDS = (r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|jarvus|travis|charvis|garvis|"
-              r"klaus|claus|klause|klouse|hikari|hikary|hikkari|hekari|nour|noor|نور|هيكاري|هكاري)")
-_LEAD = r"(?:(?:hey|hi|ok|okay|yo|oi|uh|um+|uhm|erm|so|oh|and|alright|right|well|يا)\W+)*"
+              r"klaus|claus|klause|klouse|hikari|hikary|hikkari|hekari)")
+_LEAD = r"(?:(?:hey|hi|ok|okay|yo|oi|uh|um+|uhm|erm|so|oh|and|alright|right|well)\W+)*"
 # "Travis is coming over" is about someone else: a misheard name only counts
 # when it isn't followed by what you'd say about a person.
 _ABOUT = r"(?!\s+(?:is|was|said|says|and|has|had|will|told|wants|'s)\b)(?!'s)"
 _NAME_START = re.compile(r"^\W*" + _LEAD + r"(?:jarvis\b(?!'s)|" + NAME_WORDS + r"\b" + _ABOUT + r")[\s,.!?;:-]*", re.I)
 _NAME_END = re.compile(r"[\s,]+" + NAME_WORDS + r"(?=\W*$)", re.I)
-_NAME_ANY = re.compile(r"\b(?:jarvis|hikari|klaus)\b|(?:^|\s)يا\s+نور(?=$|[\s,.!?؟،])", re.I)
+_NAME_ANY = re.compile(r"\b(?:jarvis|hikari|klaus)\b", re.I)
 
 
 def strip_name(text: str):
@@ -327,10 +321,10 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
             if interrupted.is_set():
                 break
             # Show each sentence as he starts saying it, so text and voice line up.
-            print(f"{language.name().upper()}: {sentence}")
+            print(f"{config.NAME_EN.upper()}: {sentence}")
             ui_events.emit("jarvis", sentence)
             if not is_progress:
-                asked_question = sentence.rstrip().rstrip("\"')]").endswith(("?", "؟"))
+                asked_question = sentence.rstrip().rstrip("\"')]").endswith("?")
             started = time.perf_counter()
             if clip is not None:
                 tts.play(clip)
@@ -366,7 +360,7 @@ def heard_part(sentence: str, seconds: float) -> str:
 
 def say(text: str):
     """Speak a fixed line (and show it in the window)."""
-    print(f"{language.name().upper()}: {text}")
+    print(f"{config.NAME_EN.upper()}: {text}")
     ui_events.emit("jarvis", text)
     ui_events.emit("status", "speaking")
     speak(text)
@@ -424,7 +418,6 @@ def main():
     modes.start()
     reminders.start()  # also reads out any that came due while he was off
     habits.start()  # evening habit check-in and weekly recap
-    prayer.start()  # weekly prayer-time fetch, reminder before each prayer
     self_suggest.start()  # weekly ideas for upgrading himself, sent to his phone
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
@@ -533,16 +526,6 @@ def main():
                 continue
             print(f"You: {text}  [{'typed' if typed is not None else f'stt {time.perf_counter() - t_heard:.1f}s'}]")
             ui_events.emit("you", text)
-            wanted = language.switch_request(text)
-            if wanted:
-                # "Speak Arabic" / "تكلم إنجليزي": switch and say hello in the new language.
-                language.set_language(wanted)
-                say("أهلا، معك نور. تفضل." if wanted == "ar" else f"Hello, sir. {language.name('en')} here.")
-                conv_until = time.time() + conversation_seconds()
-                need_wake = False
-                stream.start()
-                continue
-            language.heard(text)
 
             in_conversation = (not need_wake or named_last) and typed is None
             # His name at the start or end ("Hikari, and Friday?") just means

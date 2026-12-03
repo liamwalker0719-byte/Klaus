@@ -80,22 +80,15 @@ def test_name_wakes_him(ww, monkeypatch):
     assert heard
 
 
-@pytest.mark.parametrize("text,lang", [
-    ("Nour.", "ar"), ("Hey Noor?", "ar"), ("يا نور", "ar"), ("نور", "ar"),
-    ("Hikari!", "en"), ("Hey Hikari.", "en"), ("Jarvis", "en"), ("Nour, what time is it?", None),
+@pytest.mark.parametrize("text,named", [
+    ("Klaus.", True), ("Hey Klaus?", True), ("Hikari!", True), ("Hey Hikari.", True), ("Jarvis", True),
+    ("Klaus, what time is it?", False), ("Nour.", False),
 ])
-def test_names_pick_language(ww, text, lang):
-    assert ww.name_language(text) == lang
-    assert ww.is_name(text) is (lang is not None)
+def test_his_names(ww, text, named):
+    assert ww.is_name(text) is named
 
 
-def test_wake_model_language(ww):
-    assert ww.model_language("hey_nour") == "ar"
-    assert ww.model_language("hey_hikari") == "en"
-    assert ww.model_language("hey_jarvis") is None
-
-
-@pytest.mark.parametrize("text", ["Hi Kari.", "Ikari?", "Hi, Carrie.", "Noor!", "Nur.", "Ya Nour."])
+@pytest.mark.parametrize("text", ["Hi Kari.", "Ikari?", "Hi, Carrie.", "Claus.", "Clause?"])
 def test_common_mishearings_of_his_names(ww, text):
     assert ww.is_name(text)
 
@@ -112,4 +105,4 @@ def test_name_check_reads_english_with_his_names_as_hint(monkeypatch):
     monkeypatch.setattr(stt, "_model", Model())
     stt._ready.set()
     assert stt.transcribe(np.zeros(8000, np.float32), hints=False, name_check=True) == "Hikari?"
-    assert seen["language"] == "en" and "Nour" in seen["initial_prompt"]
+    assert seen["language"] == "en" and "Klaus" in seen["initial_prompt"]

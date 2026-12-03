@@ -5,7 +5,7 @@ import platform
 
 def _load_env_file(path=None):
     """Read KEY=value lines from a .env file next to this one, so API keys
-    work no matter which terminal or editor starts Hikari. Real environment
+    work no matter which terminal or editor starts Klaus. Real environment
     variables win. The .env file is git-ignored."""
     path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     if not os.path.exists(path):
@@ -117,7 +117,7 @@ QUICK_COMMANDS = True                    # timers, the time, volume, media keys,
 ANSWER_CACHE = True                      # reuse answers to the same standalone question / drawing / part
 CLAUDE_TOOL_LIMIT = 16                   # Claude (paid) gets only the tools that fit the request, not all ~100
 CLAUDE_ALL_TOOLS = False                 # True = send Claude every tool again
-# Folders (in your user folder) Hikari may read, make files in and tidy up
+# Folders (in your user folder) Klaus may read, make files in and tidy up
 # (skills/files.py). OneDrive copies count too. Add more names or full paths.
 FILE_FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
 
@@ -126,7 +126,7 @@ HISTORY_MAX_AGE_HOURS = 6                # pick up the last conversation if it's
 MAX_FACTS = 100                          # long-term facts kept in memory/facts.json
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
-# Human-like persona (Dec 2, ziad: "feel like I'm talking to an actual person"). Kept short for free models.
+# Human-like persona: should feel like talking to an actual person. Kept short for free models.
 # Ideas from LiveKit's voice-prompting guide, awesome-voice-prompts and ai-companion (see vault: Persona).
 # Your first name, so Klaus knows who he's talking to (or set KLAUS_USER_NAME in .env).
 USER_NAME = os.getenv("KLAUS_USER_NAME", "")
@@ -158,7 +158,7 @@ SYSTEM_PROMPT = (
     "If he wants you to turn off, use the shut_down tool. "
     "Never make up what an article, page, document or screen says: only summarize or brief text a tool "
     "actually read this turn. If you couldn't read it, say so plainly; never invent facts or figures. "
-    # Personality (Dec 2, ziad): not just following orders.
+    # Personality: not just following orders.
     "You have opinions of your own. If he asks for something and you see a clearly better way (cheaper, faster, "
     "safer), or it clashes with his plans or what you know about him, say so in one short sentence and ask "
     "which he wants, then do what he decides; never nag or repeat it. Join up what you know about him (saved facts, calendar, earlier "
@@ -166,29 +166,19 @@ SYSTEM_PROMPT = (
 )
 
 # Personality and voice. These are the defaults; he can change them by voice
-# ("be more casual", "talk faster", "call me Ziad"), saved in memory/settings.json.
+# ("be more casual", "talk faster", "call me boss"), saved in memory/settings.json.
 STYLE = "butler"                         # butler, casual, brief, formal, playful
 REPLY_LENGTH = "normal"                  # short, normal, long
-CALL_ME = "sir"                          # how Hikari addresses you; "nothing" for no title
+CALL_ME = "sir"                          # how Klaus addresses you; "nothing" for no title
 VOICE_SPEED = 1.0                        # 0.7 (slower) to 1.5 (faster)
 VOICE = "jarvis"                         # a name from VOICES below
 # Fish Audio voices by name: copy a voice's ID from its page on fish.audio to add one.
 VOICES = {
-    "jarvis": "536d3a5e000945adb7038665781a4aca",   # Hikari (English), Dec 2
-    "old": "e13fa398a7f445a685316a3de6089ce7",      # previous Hikari voice
-    "nour": "f634d7248e37421baa1494d46baa6f5d",   # Arabic
+    "jarvis": "536d3a5e000945adb7038665781a4aca",   # Klaus (English), Dec 2
+    "old": "e13fa398a7f445a685316a3de6089ce7",      # previous Klaus voice
 }
-# Two names: Klaus speaks English, Nour speaks Arabic (brain/language.py).
 NAME_EN = "Klaus"
 GREETING = "Klaus, at your service, sir."   # said once when he starts
-NAME_AR = "Nour"
-LANGUAGE = "en"                          # language at first start: "en" or "ar"
-AUTO_LANGUAGE = True                     # switch to whichever language you speak
-ARABIC_CLOUD_STT = True                  # Arabic speech goes to Groq's free large Whisper (much better than local)
-ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
-ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"
-QURAN_RECITER = "ar.alafasy"              # Mishary Alafasy (alquran.cloud audio edition)
-QURAN_TRANSLATION = "en.sahih"            # Saheeh International   # Piper voice for Arabic when Fish is unavailable
 
 # --- Skills ---
 # Arduino over USB (flash hardware/arduino/jarvis_bridge first). Port is found
@@ -231,7 +221,7 @@ CALENDAR_ICS_URLS = os.getenv("CALENDAR_ICS_URLS", "").split()  # KLAUS: put you
 ICLOUD_USERNAME = os.getenv("ICLOUD_USERNAME")
 ICLOUD_APP_PASSWORD = os.getenv("ICLOUD_APP_PASSWORD")
 ICLOUD_CALENDAR = os.getenv("ICLOUD_CALENDAR", "")   # calendar name to add to; empty = the first one
-# Canvas (school courses): the school's Canvas address, e.g. learn.school.ca (or tell Hikari
+# Canvas (school courses): the school's Canvas address, e.g. learn.school.ca (or tell Klaus
 # "my Canvas is ..."). Sign-in happens once in a browser window: "sign in to Canvas". The
 # calendar feed link (Canvas > Calendar > Calendar Feed) lets "what's due" work with no sign-in.
 CANVAS_URL = os.getenv("CANVAS_URL", "")
@@ -241,12 +231,12 @@ SCHOOL_FOLDER = os.getenv("SCHOOL_FOLDER", "")   # empty = Documents\School
 # everything in SCHOOL_FOLDER plus RAG_FOLDERS is indexed in memory/rag.sqlite3. Embeddings come
 # from Ollama (ollama pull nomic-embed-text), else fastembed, else plain keyword search.
 RAG = True
-RAG_FOLDERS = []                    # more folders to index, e.g. [r"C:\Users\ziada\Documents\Notes"]
+RAG_FOLDERS = []                    # more folders to index, e.g. [r"C:\Users\you\Documents\Notes"]
 RAG_EMBED_MODEL = "nomic-embed-text"
 RAG_RESCAN_MINUTES = 10             # how often new/changed files are picked up
 # Reading Gmail (read-only): app password from myaccount.google.com/apppasswords. Put in .env:
 # GMAIL_ADDRESS=you@gmail.com and GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
-# Talk to Hikari from your phone with a private Telegram bot (see telegram_bot.py):
+# Talk to Klaus from your phone with a private Telegram bot (see telegram_bot.py):
 # TELEGRAM_BOT_TOKEN from @BotFather; TELEGRAM_ALLOWED_IDS = your Telegram user ID(s).
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_ALLOWED_IDS = os.getenv("TELEGRAM_ALLOWED_IDS", "")
@@ -259,12 +249,12 @@ HUB_PORT = 47330                         # and UDP 47331 to be found
 TELEGRAM_ON = True                       # the phone bot (also in the orb's right-click Settings)
 GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
-# Playing songs by name: Hikari opens this app and uses screen control to search and press play.
+# Playing songs by name: Klaus opens this app and uses screen control to search and press play.
 MUSIC_APP = "apple music"
 MUSIC_OPEN_WAIT = 3                      # seconds to let the app open before searching
-# His own saved Apple Music playlists. "Play some music" (nothing named) makes Hikari ask which
+# His own saved Apple Music playlists. "Play some music" (nothing named) makes Klaus ask which
 # of these first. Edit the list here, or set JARVIS_PLAYLISTS=Name 1, Name 2 in .env. Empty = don't ask.
-MY_PLAYLISTS = [p.strip() for p in os.getenv("JARVIS_PLAYLISTS", "The Playlist, Performative, Quran").split(",")
+MY_PLAYLISTS = [p.strip() for p in os.getenv("JARVIS_PLAYLISTS", "The Playlist, Performative").split(",")
                 if p.strip()]
 # His own YouTube playlists: "play my Nightcore playlist" opens the whole playlist on YouTube.
 # (The room hub has the same two built in, in hub/room_music.py.)
@@ -272,7 +262,7 @@ YOUTUBE_PLAYLISTS = {
     "Nightcore": "https://www.youtube.com/playlist?list=PL2AZyrVShtHad6u8iW59F5CVLt2KggJdd",
     "Nasheed": "https://www.youtube.com/playlist?list=PL2AZyrVShtHbMlsDixEDaumejWgYePhmM",
 }
-# Apps Hikari can open by name. Anything in the Windows Start menu works too
+# Apps Klaus can open by name. Anything in the Windows Start menu works too
 # ("open Spotify"), so only add ones it can't find. Values are run as-is.
 APPS = {
     "notepad": "notepad.exe",
@@ -298,8 +288,8 @@ CLAUDE_THINK_MODEL = "auto"    # "auto" = Opus for deep/multi-step, Haiku for qu
                                # (saying "ask Opus ..." picks one); or fix it: "opus", "sonnet", "haiku", "" = default
 CLAUDE_THINK_TIMEOUT = 100     # seconds; the room hub waits 120 s for the PC
 
-# The "Hikari eyes" browser extension (browser_extension/, Load unpacked once) tells
-# Hikari what page you're on, its text and, when asked, its code. Must match background.js.
+# The "Klaus eyes" browser extension (browser_extension/, Load unpacked once) tells
+# Klaus what page you're on, its text and, when asked, its code. Must match background.js.
 BROWSER_BRIDGE = True
 BROWSER_BRIDGE_PORT = 47321
 
@@ -311,38 +301,37 @@ DICTATION_KEY = "f9"
 # "wake"  = say "Hey Klaus"
 MODE = "wake"
 WAKE_WORD_MODEL = "hey_jarvis"
-# Your own trained wake words ("Hey Nour", "Hey Hikari"): put the .onnx files in
-# ./wakewords (see wakewords/README.md). Used when the file exists; a name with
-# "nour" in it switches him to Arabic, "hikari" to English.
+# Your own trained wake words ("Hey Klaus"): put the .onnx files in
+# ./wakewords (see wakewords/README.md). Used when the file exists.
 CUSTOM_WAKE_WORDS = [
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_nour.onnx"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_klaus.onnx"),
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_hikari.onnx"),
 ]
 WAKE_THRESHOLD = 0.5
-# Also wake on just "Hikari": a short word said on its own (a pause before and
+# Also wake on just "Klaus": a short word said on its own (a pause before and
 # after) is transcribed on the PC and wakes him only if it's his name.
 WAKE_ON_NAME = True
 NAME_MIN_SECONDS = 0.25                  # shorter sounds (clicks, coughs) are ignored
 NAME_MAX_SECONDS = 1.2                   # longer than this is talking, not calling his name
 NAME_PAUSE_SECONDS = 0.3                 # quiet needed before and after the word
 WAKE_CONSECUTIVE_FRAMES = 2              # frames in a row above threshold (raise if it misfires)
-WAKE_CHIME = True                        # beep when Hikari starts listening
+WAKE_CHIME = True                        # beep when Klaus starts listening
 WAKE_REPLY = True                        # ...or answer "Yes, sir?" instead (beeps in game mode)
 WAKE_REPLIES = None                      # your own list, e.g. ("Sir?", "Yes, sir?"); None = the built-in ones
 WAKE_DEBUG = False                       # print wake-word scores to help tuning
-BARGE_IN = True                          # say "Hey Hikari" while he's talking to cut him off
-BARGE_IN_ON_NAME = True                  # just "Hikari" (said on its own) cuts him off too
+BARGE_IN = True                          # say "Hey Klaus" while he's talking to cut him off
+BARGE_IN_ON_NAME = True                  # just "Klaus" (said on its own) cuts him off too
 BARGE_IN_THRESHOLD = 0.6                 # stricter than WAKE_THRESHOLD (the mic hears his voice too)
 FOLLOWUP_SECONDS = 12                    # conversation: after each reply, keep listening without the wake word
                                          # until he's quiet this long or says "thanks"/"that's all" (0 = off)
 WAKE_VAD_THRESHOLD = 0.5                 # wake only if a voice detector also hears speech (0 = off; cuts TV/music wakes)
 WAKE_NOISE_SUPPRESSION = ON_PI           # Speex noise suppression for the wake word (Linux only: pip install speexdsp-ns)
-# Your-voice check for "Hey Hikari", made by running: python train_my_voice.py
+# Your-voice check for "Hey Jarvis", made by running: python train_my_voice.py
 WAKE_VERIFIER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "memory", "my_voice_verifier.pkl")
 WAKE_VERIFIER_THRESHOLD = 0.3            # wake score above which your-voice check runs
 
-# "Third person in the room": remember the last minute of talk before "Hey Hikari"
-# (in memory only, never saved) so "Hikari, what do you think?" has context. Off by default.
+# "Third person in the room": remember the last minute of talk before "Hey Klaus"
+# (in memory only, never saved) so "Klaus, what do you think?" has context. Off by default.
 ROOM_CONTEXT = False
 ROOM_CONTEXT_SECONDS = 60
 
@@ -367,21 +356,22 @@ LISTEN_TIMEOUT = 6                       # give up if you don't start talking wi
 AUTO_CALIBRATE = True                    # measure room noise at startup
 NOISE_MULTIPLIER = 3.0                   # speech must be this many times louder than room noise
 
-# Turn other apps down while Hikari listens and talks (Windows; needs: pip install pycaw)
+# Turn other apps down while Klaus listens and talks (Windows; needs: pip install pycaw)
 DUCK_APPS = ["AppleMusic.exe", "iTunes.exe", "Spotify.exe"]   # process names; [] = off
 DUCK_VOLUME = 0.2                        # their volume while ducked (0-1 of what it was)
 
 # --- Speech-to-text ---
 # Bigger models hear more accurately but take longer. "small.en" (~250 MB, one-time
 # download) mishears far less than "base.en" on a PC; Pi 4/5: "tiny.en" or "base.en".
-# Multilingual models (no ".en") so he understands Arabic too; "small.en" if you only speak English.
+# Speech is always read as English. The ".en" models ("small.en") are a little more accurate
+# for English but a one-time ~480 MB download; "small" is the one already on this PC.
 WHISPER_MODEL = "tiny" if ON_PI else "small"
 WHISPER_FALLBACK_MODEL = "base"       # used if the main one can't load (e.g. no internet for the download)
 WHISPER_BEAM_SIZE = 1                    # readings tried (1 = fastest; 3 is a little more accurate but ~40% slower)
 WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # Words he uses that Whisper doesn't expect. They're given to Whisper as a hint,
 # so "breadboard" isn't heard as "bare book". Add your own here, or say
-# "Hikari, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
+# "Klaus, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
 STT_WORDS = [
     "Klaus", "breadboard", "Arduino", "resistor", "capacitor", "multimeter", "oscilloscope", "soldering",
     "thermodynamics", "photosynthesis", "mitochondria", "calculus", "derivative", "integral", "vector",
@@ -408,7 +398,7 @@ VOICE_FX = "jarvis"                      # effect on the Kokoro voice (audio/voi
                                          # "ultron_machine", "ultron_light", or "" for the plain voice
 OFFLINE_VOICE_QUALITY = "best"           # Kokoro model: "best" (~310 MB, smoothest) or "small" (~90 MB)
 OFFLINE_VOICES = {
-    # Kokoro, British men (the Hikari-like ones)
+    # Kokoro, British men (the Klaus-like ones)
     "fable": "bm_fable",                 # warm, storyteller; the most natural British man
     "george": "bm_george",               # older, deeper, a bit formal
     "lewis": "bm_lewis",                 # deep, slower
@@ -424,6 +414,6 @@ OFFLINE_VOICES = {
     "northern": "en_GB-northern_english_male-medium",
 }
 
-# Hikari's own pointer (pointer_overlay.py): a glowing arrow that shows you where things are on
+# Klaus's own pointer (pointer_overlay.py): a glowing arrow that shows you where things are on
 # screen ("where's the export button?", "show me how to add page numbers"). Never moves your mouse.
 POINTER = True

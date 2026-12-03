@@ -1,7 +1,7 @@
-"""Talk to Hikari from the iPhone (Siri Shortcut or home-screen web app).
+"""Talk to Klaus from the iPhone (Siri Shortcut or home-screen web app).
 
 The room hub is always on, so the phone talks to it. The hub answers what it can
-(lights, music, routines, timers) and hands the rest to PC Hikari when the PC is up,
+(lights, music, routines, timers) and hands the rest to PC Klaus when the PC is up,
 else to the free brains: the same path as talking to it in the room.
 
   GET  /                  home-screen web app (index.html)
@@ -10,7 +10,7 @@ else to the free brains: the same path as talking to it in the room.
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
-  POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token)
+  POST /pc-alive          PC Klaus's heartbeat every 15 s (header X-Hub-Token: the pairing token)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
@@ -138,7 +138,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
         def do_POST(self):
             if not self._ok():
                 return
-            if self.path.partition("?")[0] == "/pc-alive":  # PC Hikari reporting in (its pairing token)
+            if self.path.partition("?")[0] == "/pc-alive":  # PC Klaus reporting in (its pairing token)
                 n = int(self.headers.get("Content-Length") or 0)
                 if n:
                     self.rfile.read(min(n, MAX_BODY))
@@ -166,7 +166,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
             except Exception as e:
                 log("phone answer failed: {}: {}".format(type(e).__name__, e))
                 reply = "Sorry sir, something went wrong on the hub."
-            log("Hikari (iPhone):", reply)
+            log("Klaus (iPhone):", reply)
             return self._send({"reply": reply})
 
         def log_message(self, *a):

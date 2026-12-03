@@ -1,4 +1,4 @@
-// The PC Hikari orb (gui.py Orb.frame), drawn on a canvas: an Ultron-style
+// The PC Klaus orb (gui.py Orb.frame), drawn on a canvas: an Ultron-style
 // shell of glowing dots and line fragments around a bright swirling core,
 // inside thin broken HUD rings. Deep violet standing by, violet with gold sparks listening,
 // magenta thinking (fast swirl, glitches), bright lavender speaking.

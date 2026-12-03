@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Hikari stats</title>
+<title>Klaus stats</title>
 <style>
   /* theme.py tokens: violet lines, gold only for Claude (paid) */
   :root { --bg:#06020a; --line:#2e0f45; --text:#efe2ff; --muted:#8d72a8; --accent:#b44dff; --claude:#ffc94d;
@@ -93,7 +93,7 @@
     if (!l) { $("liveCard").style.display = "none"; return; }
     var pc = l.pc_online ? "online" : "off";
     if (!l.pc_online && l.pc_seen_s != null) pc += " (seen " + dur(l.pc_seen_s) + " ago)";
-    var t = [["PC Hikari", pc], ["Hub up", dur(l.hub_up_s || 0)]];
+    var t = [["PC Klaus", pc], ["Hub up", dur(l.hub_up_s || 0)]];
     hubVersion = l.version || hubVersion;
     if (l.temp_c != null) t.push(["Hub temp", l.temp_c + "\u00b0C"]);
     if (l.mem_pct != null) t.push(["Hub memory", l.mem_pct + "%"]);
@@ -103,7 +103,7 @@
     $("live").innerHTML = t.map(function (x) {
       return '<div class="tile"><b style="font-size:16px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
     }).join("");
-    $("pcWhy").textContent = !l.pc_online && l.pc_reason ? "PC Hikari: " + l.pc_reason + "." : "";
+    $("pcWhy").textContent = !l.pc_online && l.pc_reason ? "PC Klaus: " + l.pc_reason + "." : "";
     $("timers").innerHTML = (l.timers || []).length ? '<p class="muted">Timers</p>' +
       l.timers.map(function (x) { return '<div class="row"><span class="name">' + esc(x[0]) +
         '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>"; }).join("") : "";
@@ -141,7 +141,7 @@
       .catch(function (e) {
         // A hub that hasn't restarted since this page changed has no /live: say so instead of looking frozen.
         $("err").textContent = path.indexOf("/live") === 0 && /404/.test(e.message) ?
-          "The hub is running old code. Say \"Hikari, update yourself\" or restart it." : (e.message || "Couldn't reach the hub.");
+          "The hub is running old code. Say \"Klaus, update yourself\" or restart it." : (e.message || "Couldn't reach the hub.");
       });
   }
   function load() { get("/stats?days=" + $("days").value, show); }

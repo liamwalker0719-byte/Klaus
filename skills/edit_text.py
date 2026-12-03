@@ -42,7 +42,7 @@ SKILLS = [
         "name": "edit_selected_text",
         "description": (
             "Rewrite the text he has selected (highlighted) in the app he's using and paste the new version "
-            "over it: 'make this more formal', 'fix the grammar', 'shorten this', 'translate this to Arabic'. "
+            "over it: 'make this more formal', 'fix the grammar', 'shorten this', 'translate this to French'. "
             "Use when he says 'this'/'the selected text' about something on his screen."
         ),
         "parameters": {

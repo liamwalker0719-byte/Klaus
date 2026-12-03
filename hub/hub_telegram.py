@@ -55,7 +55,7 @@ def handle(update, keys, answer, log, stt_url=""):
     if not text:
         return None
     if text.startswith("/start"):
-        reply = "Hikari here, from the room hub. The PC's off, but I can do lights, music, routines and questions."
+        reply = "Klaus here, from the room hub. The PC's off, but I can do lights, music, routines and questions."
     else:
         try:
             call(token, "sendChatAction", chat_id=chat, action="typing")

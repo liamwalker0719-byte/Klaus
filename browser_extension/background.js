@@ -1,25 +1,25 @@
-// Passes the page in front to Hikari (http://127.0.0.1:47321) and answers his
+// Passes the page in front to Klaus (http://127.0.0.1:47321) and answers his
 // requests for the page's code. Nothing is sent anywhere else.
-const HIKARI = "http://127.0.0.1:47321";
+const KLAUS = "http://127.0.0.1:47321";
 
-// The toolbar icon shows ON (green) while Hikari is reachable, OFF (grey) when not.
+// The toolbar icon shows ON (green) while Klaus is reachable, OFF (grey) when not.
 let shown = null;
 function badge(on) {
   if (on === shown) return;
   shown = on;
   chrome.action.setBadgeText({text: on ? "ON" : "OFF"});
   chrome.action.setBadgeBackgroundColor({color: on ? "#1a9e4b" : "#777777"});
-  chrome.action.setTitle({title: on ? "Hikari eyes: connected to Hikari"
-                                    : "Hikari eyes: can't reach Hikari (is Hikari running?)"});
+  chrome.action.setTitle({title: on ? "Klaus eyes: connected to Klaus"
+                                    : "Klaus eyes: can't reach Klaus (is Klaus running?)"});
 }
 
 async function post(path, body) {
   try {
-    const r = await fetch(HIKARI + path, {method: "POST", headers: {"Content-Type": "application/json"},
+    const r = await fetch(KLAUS + path, {method: "POST", headers: {"Content-Type": "application/json"},
                                           body: JSON.stringify(body)});
     badge(r.ok);
     return r.ok ? await r.json() : {};
-  } catch (e) { badge(false); return {}; }   // Hikari isn't running
+  } catch (e) { badge(false); return {}; }   // Klaus isn't running
 }
 
 async function activeTab() {
@@ -68,7 +68,7 @@ async function poke() {
 chrome.tabs.onActivated.addListener(poke);
 chrome.windows.onFocusChanged.addListener(poke);
 
-// Wait for Hikari's requests ("show me the code of this page"). The alarm
+// Wait for Klaus's requests ("show me the code of this page"). The alarm
 // wakes this worker if the browser put it to sleep.
 let waiting = false;
 async function listen() {
@@ -76,14 +76,14 @@ async function listen() {
   waiting = true;
   try {
     for (let i = 0; i < 6; i++) {
-      const r = await fetch(HIKARI + "/next", {method: "POST", headers: {"Content-Type": "application/json"},
+      const r = await fetch(KLAUS + "/next", {method: "POST", headers: {"Content-Type": "application/json"},
                                                body: "{}"});
       badge(r.ok);
       if (!r.ok) break;
       const j = await r.json();
       if (j.want) await handle(j.want);
     }
-  } catch (e) { badge(false); /* Hikari isn't running */ }
+  } catch (e) { badge(false); /* Klaus isn't running */ }
   waiting = false;
 }
 chrome.alarms.create("jarvis", {periodInMinutes: 0.5});

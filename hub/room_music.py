@@ -38,7 +38,7 @@ _lock = threading.RLock()
 SAVED = os.path.join(HUB_DIR, "playlists.json")
 MAX_TRACKS = 200
 
-_FILLER = r"(?:can you |could you |would you |will you |please |hikari,? |nour,? )*"
+_FILLER = r"(?:can you |could you |would you |will you |please |hikari,? |klaus,? )*"
 PLAY = re.compile(r"^" + _FILLER + r"(?:play|put on|queue up|start playing)\s+(?:me\s+)?(?:the\s+song\s+|some\s+)?(.+?)"
                   r"(?:\s+on\s+(?:youtube|spotify|apple music|the speaker))?(?:\s+please)?$")
 GENERIC = re.compile(r"^(?:some\s+)?(?:music|a song|songs|something|anything|tunes)$")

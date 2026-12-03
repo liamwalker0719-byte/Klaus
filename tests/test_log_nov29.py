@@ -12,7 +12,7 @@ ANSWER = "[He's answering the question you just asked him.]\n"
 
 @pytest.fixture
 def mine(monkeypatch):
-    monkeypatch.setattr(config, "MY_PLAYLISTS", ["The Playlist", "Performative", "Quran"])
+    monkeypatch.setattr(config, "MY_PLAYLISTS", ["The Playlist", "Performative", "Gym"])
     music._offer["at"] = 0.0
     yield
     music._offer["at"] = 0.0
@@ -36,7 +36,7 @@ def test_playlist_pick_after_the_question_needs_no_model(mine, monkeypatch):
     ran = []
     monkeypatch.setattr(llm.skills, "run", lambda name, args: ran.append((name, args)) or "Playing Performative.")
     llm.think("play some music")
-    # "...or Quran?" was a question, so main.py passes the answer note: it used to go to the model.
+    # "...or Gym?" was a question, so main.py passes the answer note: it used to go to the model.
     assert " ".join(llm.think_stream("Performative.", note=ANSWER)) == "Playing Performative."
     assert ran == [("play_music", {"query": "Performative", "kind": "playlist"})]
 

@@ -91,6 +91,7 @@ def app_defaults() -> dict:
         "orb_size": "medium",
         "corner": "top-right",
         "position": None,              # [right edge, top] after dragging; None = the corner
+        "panel_position": None,        # [left, top] of the text panel after dragging; None = by the orb
         "panel_seconds": 7,            # how long the text stays after he's done
         "whiteboard_on_top": True,
         "whiteboard_opacity": 85,      # % solid: lower lets what's behind the whiteboard show through
@@ -126,7 +127,7 @@ def app() -> dict:
 
 def _clean(key, value, default):
     """value in the same type as the default, or the default if it doesn't fit."""
-    if key == "position":
+    if key in ("position", "panel_position"):
         try:
             return [int(value[0]), int(value[1])] if value else None
         except (TypeError, ValueError, IndexError):

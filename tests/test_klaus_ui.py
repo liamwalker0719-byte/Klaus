@@ -47,3 +47,13 @@ def test_event_stream_sends_the_current_state_then_changes(server):
 
 def test_only_this_pc_can_connect(server):
     assert klaus_ui._server.server_address[0] == "127.0.0.1"
+
+
+def test_ollama_answers_without_thinking_by_default(monkeypatch):
+    import config
+    from brain import offline, providers
+    monkeypatch.setattr(config, "OLLAMA_THINK", False)
+    assert all(t["extra"] == {"reasoning_effort": "none"} for t in providers.free_targets("ollama"))
+    assert offline.target()["extra"] == {"reasoning_effort": "none"}
+    monkeypatch.setattr(config, "OLLAMA_THINK", True)
+    assert all(t["extra"] == {} for t in providers.free_targets("ollama"))

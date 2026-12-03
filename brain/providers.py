@@ -104,6 +104,8 @@ def free_targets(name, small=False, models=None):
         extra = {}
         if name in ("cerebras", "gemini") and ("gpt-oss" in m or "gemini" in m):
             extra = {"reasoning_effort": "low"}   # quick answers for voice
+        if name == "ollama" and not getattr(config, "OLLAMA_THINK", False):
+            extra = {"reasoning_effort": "none"}  # no long "thinking" before a spoken reply
         out.append({"url": url, "model": m, "who": f"{name.title()} {m}", "rest_key": key, "tools": True,
                     "short_tools": True, "max_tokens": 1024, "extra": extra, "drop_empty_params": name == "gemini",
                     # A local model may need to load into the GPU first, so give it longer.

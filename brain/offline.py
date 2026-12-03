@@ -279,7 +279,8 @@ def target() -> dict:
             "tools": True, "short_tools": True, "max_tokens": 400,
             # It's on this PC: connecting is instant or not at all. Don't sit
             # waiting on it for a minute if it stalls.
-            "timeout": (2, 30)}
+            "timeout": (2, 30),
+            "extra": {} if getattr(config, "OLLAMA_THINK", False) else {"reasoning_effort": "none"}}
 
 
 def exclude(extra=()) -> tuple:

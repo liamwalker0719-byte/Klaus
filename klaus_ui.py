@@ -127,6 +127,16 @@ def start(port=None, open_window=None):
     return _server
 
 
+def open_window():
+    """For "open UI" by voice: start the server if needed, then open the window."""
+    if not getattr(config, "KLAUS_UI", True):
+        return "The interface is turned off (KLAUS_UI in config.py)."
+    if _server is None:
+        start(open_window=False)
+    _open(url())
+    return "Opened the interface."
+
+
 def stop():
     global _server
     if _server:

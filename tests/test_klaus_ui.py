@@ -57,3 +57,27 @@ def test_ollama_answers_without_thinking_by_default(monkeypatch):
     assert offline.target()["extra"] == {"reasoning_effort": "none"}
     monkeypatch.setattr(config, "OLLAMA_THINK", True)
     assert all(t["extra"] == {} for t in providers.free_targets("ollama"))
+
+
+@pytest.mark.parametrize("said", ["open ui", "Open UI.", "can you open up your UI?", "open the interface"])
+def test_open_ui_by_voice_opens_the_window(monkeypatch, said):
+    from brain import offline
+    from skills import pc_control
+    import config
+    opened = []
+    monkeypatch.setattr(klaus_ui, "_open", opened.append)
+    monkeypatch.setattr(config, "KLAUS_UI_PORT", 0)   # a free port, not the running Klaus's
+    found = offline._command(offline._clean(said))
+    assert found and found[0] == "open_app", found
+    try:
+        assert pc_control.open_app(found[1]) == "Opened the interface."
+    finally:
+        klaus_ui.stop()
+    assert opened and opened[0].startswith("http://localhost:")
+
+
+def test_greets_and_waits_as_klaus():
+    import config
+    from audio import stt
+    assert config.GREETING == "Klaus, at your service, sir."
+    assert "Hey Klaus" in stt.NAME_PROMPT

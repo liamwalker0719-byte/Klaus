@@ -130,7 +130,7 @@ def _pick_language(info):
     return language.current()
 
 
-NAME_PROMPT = "Hikari? Nour? Hey Hikari. Ya Nour."
+NAME_PROMPT = "Klaus? Nour? Hey Klaus. Ya Nour."
 
 
 def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:

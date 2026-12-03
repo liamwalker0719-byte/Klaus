@@ -1349,7 +1349,7 @@ class Hub:
             bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
             found = govee.parse("set the lights " + bare) if bare else None
         if found:
-            return govee.control(found[0], found[1], key), True
+            return govee.run(found, key), True
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
 
     def _remote(self, text):

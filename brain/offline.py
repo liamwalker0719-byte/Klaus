@@ -143,7 +143,12 @@ def _command(t: str, macros: bool = True):
         return habit
     light = govee.parse(t)
     if light:
-        return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
+        args = {"action": light[0]}
+        if light[1] is not None:
+            args["value"] = light[1]
+        if len(light) > 2:
+            args["target"] = light[2]
+        return "light", args
     if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t):
         return "say", f"It's {_say_time(datetime.now())}, sir."
     if re.search(r"\bwhat(?:'s| is)? (?:the |today's )?date\b|\bwhat day is (?:it|today)\b|"

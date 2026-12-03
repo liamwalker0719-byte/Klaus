@@ -363,7 +363,7 @@ def test_music_commands(monkeypatch, tmp_path):
 def test_hub_routines(monkeypatch):
     nano = _nano()
     lights, songs = [], []
-    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None: lights.append((a, v)))
+    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None, t=None: lights.append((a, v)))
     monkeypatch.setattr(nano.music, "play", lambda q: songs.append(q))
     monkeypatch.setattr(nano.music, "stop_music", lambda: None)
     monkeypatch.setattr(nano, "online", lambda: False)
@@ -416,7 +416,7 @@ def test_hub_gets_the_telegram_bot_when_pairing():
 def test_several_commands_at_once(monkeypatch):
     nano = _nano()
     done = []
-    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None: done.append((a, v)) or "ok")
+    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None, t=None: done.append((a, v)) or "ok")
     monkeypatch.setattr(nano, "online", lambda: True)
     hub = nano.Hub.__new__(nano.Hub)
     hub.voice = type("V", (), {"say": lambda self, t: None})()

@@ -554,11 +554,14 @@ startup log shows a `[phone]` line saying whether the bot and calls are set up.
 phone" (the deck open in PowerPoint, or the last one Klaus made), "put the brief on my phone", or "send my
 shopping list to my phone: milk, eggs". They arrive in your Klaus Telegram chat; files up to 50 MB.
 
-## Govee light
+## Govee lights
 
-Say "lights on/off", "close/open the light", "dim the light to 30" or "make the light blue":
-no AI call needed, on the PC and the room hub. Setup: Govee Home app > the bulb > gear > turn on
-**LAN Control**. Check it with `python govee.py`. If it isn't found, let the replies through
+Say "lights on/off", "dim the lights to 30" or "make the lights blue" for all of them, or name some:
+"strips purple", "ceiling off", "bulbs warm white", "all lights off". No AI call needed, on the PC
+and the room hub. A light answers to its name in the Govee Home app, to "strips"/"leds" (LED strips)
+or "bulbs", and to nicknames in `.env`, e.g. `GOVEE_NAMES=ceiling=H6008, desk=Desk strip` (a model,
+a device id, or part of its app name). Setup: Govee Home app > the light > gear > turn on
+**LAN Control**. See every light Klaus can reach, and its names, with `python govee.py`. If it isn't found, let the replies through
 Windows Firewall (PowerShell as administrator, once; this also lets the room hub find the PC):
 
     New-NetFirewallRule -DisplayName "Klaus" -Direction Inbound -Protocol UDP -LocalPort 4002,47331 -Action Allow

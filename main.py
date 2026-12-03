@@ -50,6 +50,7 @@ import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
 import dictation  # noqa: E402
 import room_context  # noqa: E402
+import klaus_ui  # noqa: E402  (subscribes to his state on import)
 
 watch_for_interrupt = None
 if config.MODE == "wake":
@@ -400,7 +401,7 @@ def _start_extras():
     """The parts that don't need to be ready for the first "Hey Hikari": started
     in the background once he's online, each timed in the log."""
     for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
-                        ("room hub link", room_hub.start),
+                        ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),
                         ("my files index", skills.my_files.start),

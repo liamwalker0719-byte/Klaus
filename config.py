@@ -43,11 +43,15 @@ if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or 
 # KLAUS: the local model on the PC's GPU (Ollama) answers first; the free cloud
 # brains only step in if Ollama isn't running.
 BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "openrouter", "claude"]
-# Ollama on this PC (ollama.com/download, then `ollama pull qwen2.5:14b`). Tried in order.
-# RTX 4070 Ti (12 GB): a 14B model at 4-bit fits; an 8B model is faster. Swap freely.
+# Ollama on this PC (ollama.com/download, then `ollama pull qwen3.5:9b`). Tried in order.
+# qwen3.5:9b: about 7 GB, tool use and vision, fits the RTX 4070 Ti (12 GB) with room for context.
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
-OLLAMA_MODELS = ["qwen2.5:14b", "llama3.1:8b"]
+OLLAMA_MODELS = ["qwen3.5:9b"]
+# KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
+KLAUS_UI = True                          # False = don't serve it
+KLAUS_UI_PORT = 47400                    # http://localhost:47400/
+KLAUS_UI_OPEN = True                     # open it in its own window when Klaus starts
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
@@ -102,7 +106,7 @@ LOCAL_MODEL = ""                         # KLAUS: off, Ollama is already the mai
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.
 # Setup: install Ollama (ollama.com/download), then `ollama pull llama3.2:3b`.
-OFFLINE_MODEL = "qwen2.5:14b"
+OFFLINE_MODEL = "qwen3.5:9b"
 OFFLINE_MODE = False                     # True = act as if the internet is down (for testing)
 BACKUP_MINUTES = 15                      # after Claude fails, use the backup this long before retrying Claude
 MAX_HISTORY_TURNS = 10                   # conversation memory (pairs)

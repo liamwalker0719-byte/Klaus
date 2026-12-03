@@ -164,14 +164,14 @@ RESET_PHRASES = {"new conversation", "start over", "start a new conversation"}
 
 # His name as Whisper sometimes hears it ("Travis", "Jervis").
 NAME_WORDS = (r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|jarvus|travis|charvis|garvis|"
-              r"hikari|hikary|hikkari|hekari|nour|noor|نور|هيكاري|هكاري)")
+              r"klaus|claus|klause|klouse|hikari|hikary|hikkari|hekari|nour|noor|نور|هيكاري|هكاري)")
 _LEAD = r"(?:(?:hey|hi|ok|okay|yo|oi|uh|um+|uhm|erm|so|oh|and|alright|right|well|يا)\W+)*"
 # "Travis is coming over" is about someone else: a misheard name only counts
 # when it isn't followed by what you'd say about a person.
 _ABOUT = r"(?!\s+(?:is|was|said|says|and|has|had|will|told|wants|'s)\b)(?!'s)"
 _NAME_START = re.compile(r"^\W*" + _LEAD + r"(?:jarvis\b(?!'s)|" + NAME_WORDS + r"\b" + _ABOUT + r")[\s,.!?;:-]*", re.I)
 _NAME_END = re.compile(r"[\s,]+" + NAME_WORDS + r"(?=\W*$)", re.I)
-_NAME_ANY = re.compile(r"\b(?:jarvis|hikari)\b|(?:^|\s)يا\s+نور(?=$|[\s,.!?؟،])", re.I)
+_NAME_ANY = re.compile(r"\b(?:jarvis|hikari|klaus)\b|(?:^|\s)يا\s+نور(?=$|[\s,.!?؟،])", re.I)
 
 
 def strip_name(text: str):

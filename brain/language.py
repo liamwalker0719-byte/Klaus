@@ -65,7 +65,7 @@ def name(lang: str = None) -> str:
     lang = lang or current()
     if lang == "ar":
         return getattr(config, "NAME_AR", "Nour")
-    return getattr(config, "NAME_EN", "Hikari")
+    return getattr(config, "NAME_EN", "Klaus")
 
 
 def detect(text: str):

@@ -50,8 +50,21 @@ APP_TASK = (
 PERMISSION_MODE = getattr(config, "CLAUDE_CODE_PERMISSION_MODE", "acceptEdits")
 TIMEOUT_MINUTES = getattr(config, "CLAUDE_CODE_TIMEOUT_MINUTES", 30)
 DRAFT_MINUTES = 10
-THINK_MODEL = getattr(config, "CLAUDE_THINK_MODEL", "")      # "" = his Claude Code default
+THINK_MODEL = getattr(config, "CLAUDE_THINK_MODEL", "auto")  # "auto" = pick per question; "" = Claude Code's default
 THINK_TIMEOUT = getattr(config, "CLAUDE_THINK_TIMEOUT", 100)  # the hub waits 120 s for the PC
+# Picking the model for a think-hard question ("auto"): Opus for deep or multi-step work, Haiku for quick
+# facts, Sonnet for everything in between. Saying a model's name ("ask Opus ...") always wins.
+_NAMED_MODEL = re.compile(r"\b(opus|sonnet|haiku)\b", re.I)
+_DEEP = re.compile(
+    r"\b(?:think (?:really|very|long and) hard|deeply|in depth|in detail|step by step|thoroughly|"
+    r"prove|proof|derive|derivation|kinematics?|jacobian|dynamics|control (?:system|loop|theory)|"
+    r"transfer functions?|laplace|fourier|z-transform|bode|nyquist|root locus|stability|eigen\w*|"
+    r"differential equations?|integrals?|optimi[sz]\w*|algorithms?|complexity|architecture|"
+    r"trade-?offs?|compare|pros and cons|debug|why (?:does|doesn't|is|isn't)|explain how)\b", re.I)
+_QUICK = re.compile(r"\b(?:what(?:'s| is| are)|who(?:'s| is| was)|when (?:did|was|is)|where (?:is|was)|"
+                    r"define|definition of|how many|how much|quick(?:ly)?|briefly|short answer)\b", re.I)
+DEEP_WORDS = 45    # a question this long (context and all) gets Opus
+QUICK_WORDS = 15   # Haiku only for a short, plain question
 THINK_DONE = "Claude's answer:"
 THINK_TASK = ("Think this through carefully, then answer for a voice assistant that will read your reply aloud: "
               "plain sentences, no markdown, no lists, under 150 words unless it truly needs more. "
@@ -260,12 +273,31 @@ def start_task(a):
     return f"Started Claude Code on {project}. Tell him you'll let him know when it's done."
 
 
+def pick_model(question) -> str:
+    """The Claude model for a think-hard question: "opus", "sonnet" or "haiku"
+    (Claude Code's aliases), or THINK_MODEL itself when it isn't "auto"."""
+    if THINK_MODEL != "auto":
+        return THINK_MODEL
+    q = question or ""
+    named = _NAMED_MODEL.search(q)
+    if named:
+        return named.group(1).lower()
+    words = len(q.split())
+    if _DEEP.search(q) or words >= DEEP_WORDS:
+        return "opus"
+    if _QUICK.search(q) and words <= QUICK_WORDS:
+        return "haiku"
+    return "sonnet"
+
+
 def _ask_think(question):
     exe = shutil.which("claude") or "claude"
     cmd = [exe, "-p", THINK_TASK.format(q=question), "--output-format", "json",
            "--permission-mode", "default", "--max-turns", "3"]
-    if THINK_MODEL:
-        cmd += ["--model", THINK_MODEL]
+    model = pick_model(question)
+    if model:
+        cmd += ["--model", model]
+    print(f"[think hard] using {model or 'Claude Code default'}")
     folder = os.path.join(config.MEMORY_DIR, "think")   # empty: no repo or CLAUDE.md to wander into
     os.makedirs(folder, exist_ok=True)
     try:

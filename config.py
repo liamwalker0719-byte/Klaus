@@ -294,7 +294,8 @@ CLAUDE_CODE_PROJECTS = {"jarvis": os.path.dirname(os.path.abspath(__file__))}
 CLAUDE_CODE_PERMISSION_MODE = "acceptEdits"   # may edit files; asks (so skips) anything riskier
 CLAUDE_CODE_TIMEOUT_MINUTES = 30
 # "Think hard": one hard question to Claude through Claude Code, on his Claude plan (asks first).
-CLAUDE_THINK_MODEL = ""        # "" = Claude Code's default; e.g. "opus" or "sonnet"
+CLAUDE_THINK_MODEL = "auto"    # "auto" = Opus for deep/multi-step, Haiku for quick facts, else Sonnet
+                               # (saying "ask Opus ..." picks one); or fix it: "opus", "sonnet", "haiku", "" = default
 CLAUDE_THINK_TIMEOUT = 100     # seconds; the room hub waits 120 s for the PC
 
 # The "Hikari eyes" browser extension (browser_extension/, Load unpacked once) tells
@@ -402,7 +403,8 @@ PIPER_VOICE = os.path.join(os.path.dirname(__file__), "voices", "en_GB-alan-medi
 # first with:  python try_voices.py     (or just one: python try_voices.py fable)
 # Kokoro voices sound the most natural (needs pip install kokoro-onnx); Piper
 # ones are lighter but more robotic. Each downloads into ./voices the first time.
-OFFLINE_VOICE = "fable"
+OFFLINE_VOICE = "michael"                # calm, deep American man: the base for the Ultron sound
+VOICE_FX = "ultron"                      # effect on the Kokoro voice (audio/voice_fx.py): "ultron", or "" for the plain voice
 OFFLINE_VOICE_QUALITY = "best"           # Kokoro model: "best" (~310 MB, smoothest) or "small" (~90 MB)
 OFFLINE_VOICES = {
     # Kokoro, British men (the Hikari-like ones)

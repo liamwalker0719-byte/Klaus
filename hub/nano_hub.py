@@ -92,7 +92,7 @@ JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instan
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
                 "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
                 "Answer with one word: yes or no.")
-THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|ask claude|use claude)\b", re.I)
+THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|opus|sonnet|haiku))\b", re.I)
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
 

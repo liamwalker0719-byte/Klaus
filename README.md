@@ -567,6 +567,15 @@ Windows Firewall (PowerShell as administrator, once; this also lets the room hub
 No LAN Control option? Put a free cloud key in `.env` as `GOVEE_API_KEY` (app > Profile > gear > Apply for API Key).
 
 ## Room hub (Raspberry Pi)
+
+### Wake-up alarm
+The Pi wakes you, so it works while the PC sleeps. Set it by voice; it's kept until you change it:
+"Klaus, set my alarm for 7:30 on weekdays", "move my alarm to 6:45", "alarm on Monday and Friday",
+"no alarm on weekends", "no alarm tomorrow", "turn off my alarm" / "turn my alarm back on", "when is my alarm?".
+It chimes and says "Rise and shine, sir." until you say **"real eyes, realize, real lies"**, then tells you
+the weather, your classes today and what's due in each. Manual off: a push button between GPIO17
+(pin 11) and ground (pin 9) stops it with no briefing (`HUB_ALARM_BUTTON_PIN` for another pin).
+It gives up after 30 minutes.
 An always-on speaker in your room: the Raspberry Pi (`klaus.local`) with a USB speakerphone. Say "Hey Klaus":
 when the PC is on, the PC Klaus answers (all its tools); when it's off, the free cloud brains
 answer (never Claude); with no internet, only the time, date and timers work.

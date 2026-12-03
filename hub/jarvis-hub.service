@@ -1,6 +1,6 @@
-# Hikari room hub: starts on boot, restarts if it stops. install_nano.sh fills this in.
+# Klaus room hub: starts on boot, restarts if it stops. install_nano.sh fills this in.
 [Unit]
-Description=Hikari room hub
+Description=Klaus room hub
 After=network-online.target sound.target
 Wants=network-online.target
 

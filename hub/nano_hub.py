@@ -47,6 +47,7 @@ import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import alarm_clock  # noqa: E402  (the wake-up alarm: "real eyes, realize, real lies")
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
@@ -58,7 +59,7 @@ UPDATE_HOUR = 3  # nightly update check, 3 AM
 UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
-HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
+HOME = (43.84, -79.09, "Pickering")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
 WAKE_REPLIES = ("Sir?", "Yes, sir?")  # short on purpose
@@ -328,6 +329,9 @@ def duration(text):
 def fixed_command(text, speak=None, now=None, keys=None):
     """The commands that work with no brain at all. The reply, or None."""
     t = _clean(text)
+    alarm = alarm_clock.handle(text, ALARM_FILE)
+    if alarm:
+        return alarm
     light = govee.handle(text, (keys or {}).get("GOVEE_API_KEY"))
     if light:
         return light
@@ -570,6 +574,7 @@ def email_note(text, keys):
 
 
 KEYS_FILE = os.path.join(HUB_DIR, "keys.env")
+ALARM_FILE = os.path.join(HUB_DIR, "alarm.json")  # the wake-up alarm, kept until he changes it
 
 
 def env_keys(path=None):
@@ -750,21 +755,36 @@ def online() -> bool:
 
 # ---------- sound ----------
 
-def find_card():
-    """The EMEET (or first USB) sound card's ALSA name."""
+def _card_can(index, kind):
+    """Can ALSA card `index` record ("capture") or play ("playback")? True if we can't tell."""
+    try:
+        pcms = os.listdir("/proc/asound/card{}".format(index))
+    except OSError:
+        return True
+    end = "c" if kind == "capture" else "p"
+    return any(re.fullmatch(r"pcm\d+" + end, p) for p in pcms)
+
+
+def find_card(kind=None):
+    """The EMEET (or first USB) sound card's ALSA name. kind "capture" or "playback" picks one that can:
+    a USB microphone can't play, so the speaker then goes to the Pi's headphone jack."""
     try:
         with open("/proc/asound/cards") as f:
             cards = f.read()
     except OSError:
         return None
-    usb = None
-    for m in re.finditer(r"^\s*\d+\s+\[(\S+)\s*\]:\s*(.*)$", cards, re.M):
-        name, desc = m.group(1), m.group(2)
+    usb = jack = None
+    for m in re.finditer(r"^\s*(\d+)\s+\[(\S+)\s*\]:\s*(.*)$", cards, re.M):
+        index, name, desc = m.group(1), m.group(2), m.group(3)
+        if kind and not _card_can(index, kind):
+            continue
         if "emeet" in (name + desc).lower():
             return name
         if usb is None and "usb" in desc.lower():
             usb = name
-    return usb
+        if jack is None and re.search(r"headphones|bcm2835", (name + " " + desc).lower()):
+            jack = name
+    return usb or (jack if kind == "playback" else None)
 
 
 def pulse_devices():
@@ -780,16 +800,18 @@ def pulse_devices():
     if not sinks.strip():
         return None
 
-    def pick(listing, skip_monitor=False):
+    def pick(listing, skip_monitor=False, wants=("emeet", "usb")):
         names = [line.split("\t")[1] for line in listing.splitlines() if "\t" in line]
         if skip_monitor:
             names = [n for n in names if not n.endswith(".monitor")]
-        for want in ("emeet", "usb"):
+        for want in wants:
             for n in names:
                 if want in n.lower():
                     return n
         return None
-    sink, source = pick(sinks), pick(sources, skip_monitor=True)
+    # A USB mic has no speaker: then the Pi's headphone jack (bcm2835), not HDMI.
+    sink = pick(sinks, wants=("emeet", "usb", "bcm2835", "headphones", "analog"))
+    source = pick(sources, skip_monitor=True)
     if sink:
         os.environ["PULSE_SINK"] = sink
     if source:
@@ -809,9 +831,9 @@ def pulse_devices():
 
 def devices():
     if os.getenv("HUB_MIC") or os.getenv("HUB_SPEAKER") or not pulse_devices():
-        card = find_card()
-        default = "plughw:CARD={}".format(card) if card else "default"
-        return os.getenv("HUB_MIC", default), os.getenv("HUB_SPEAKER", default)
+        mic, speaker = find_card("capture"), find_card("playback")
+        return (os.getenv("HUB_MIC", "plughw:CARD={}".format(mic) if mic else "default"),
+                os.getenv("HUB_SPEAKER", "plughw:CARD={}".format(speaker) if speaker else "default"))
     return "pulse", "pulse"
 
 
@@ -1222,6 +1244,9 @@ class Hub:
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
+        self.alarm_due = threading.Event()    # the wake-up alarm's time came: the main loop rings it
+        self.alarm_stop = threading.Event()   # the manual-off button was pressed
+        self.alarm_button = None
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1427,6 +1452,66 @@ class Hub:
             log("briefing: {}".format(e))
         return fallback
 
+    # ---------- the wake-up alarm ----------
+
+    def alarm_watch(self):
+        """Every few seconds: is it time to wake him? (The main loop does the ringing, since it owns the mic.)"""
+        while True:
+            try:
+                if alarm_clock.due(alarm_clock.load(ALARM_FILE)):
+                    alarm_clock.mark_rang(ALARM_FILE)
+                    log("alarm: time to wake him")
+                    self.alarm_due.set()
+            except Exception as e:
+                log("alarm check failed: {}".format(e))
+            time.sleep(5)
+
+    def ring(self):
+        """"Rise and shine, sir." until he says the catchphrase (then his day) or presses the button."""
+        self.alarm_stop.clear()
+        music.stop_music()
+        end = time.time() + alarm_clock.MAX_MINUTES * 60
+        try:
+            while time.time() < end:
+                if self.alarm_stop.is_set():
+                    break
+                oled.show("speaking", alarm_clock.RING_LINE)
+                self.voice.chime()
+                self.voice.say(alarm_clock.RING_LINE)
+                self.mic.drain(0.6)  # skip the tail of his own voice from the speaker
+                oled.show("listening")
+                listen_until = time.time() + alarm_clock.LISTEN_SECONDS
+                while time.time() < listen_until and not self.alarm_stop.is_set():
+                    samples = record(self.mic, self.noise, start_wait=max(0.5, listen_until - time.time()),
+                                     max_seconds=6)
+                    if samples is None or self.alarm_stop.is_set():
+                        break
+                    heard = transcribe(samples, self.brain.keys())
+                    log("alarm heard:", repr(heard))
+                    if alarm_clock.is_catchphrase(heard):
+                        log("alarm: catchphrase, good morning")
+                        self.voice.say("Good morning, sir.")
+                        self.voice.say(self.wake_briefing())
+                        return
+            if self.alarm_stop.is_set():
+                log("alarm: stopped with the button")
+                self.voice.say("Alarm off, sir.")
+            else:
+                log("alarm: no answer for {} minutes, stopping".format(alarm_clock.MAX_MINUTES))
+        finally:
+            self.alarm_stop.clear()
+            oled.show("idle")
+
+    def wake_briefing(self):
+        """Weather, today's classes and what's due: from the PC when it's on, else a free brain, else his calendar."""
+        keys = self.brain.keys()
+        try:
+            fallback = alarm_clock.offline_briefing(week_events(keys))
+        except Exception as e:
+            log("alarm briefing calendar: {}".format(e))
+            fallback = "Have a good day, sir."
+        return self._brief(alarm_clock.briefing_request(), fallback)
+
     def converse(self, first=None):
         """After his name: a real conversation. He keeps listening FOLLOW_UP seconds after each reply,
         and answers whatever in that window was said to him (talking_to_me) until it goes quiet.
@@ -1538,7 +1623,19 @@ class Hub:
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
+        self.alarm_button = alarm_clock.start_button(self.alarm_stop.set, log,
+                                                     env_keys().get("HUB_ALARM_BUTTON_PIN"))
+        threading.Thread(target=self.alarm_watch, daemon=True, name="alarm").start()
         while True:
+            if self.alarm_due.is_set():
+                self.alarm_due.clear()
+                try:
+                    self.ring()
+                except Exception as e:
+                    log("alarm error: {}: {}".format(type(e).__name__, e))
+                spotter = NameSpotter()
+                model.reset()
+                self.mic.drain(0.2)
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)

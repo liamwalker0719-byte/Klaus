@@ -59,15 +59,16 @@ def test_detection_helpers():
     assert not modes.looks_like_game("Notepad", "notepad.exe", False)
 
 
-def test_prayer_reminders_still_speak(monkeypatch, tmp_path):
+def test_timers_still_speak_in_game_mode(monkeypatch, tmp_path):
     _reset(monkeypatch, tmp_path)
     said = []
     say = modes.gated(said.append)
     modes.set_game_mode({"mode": "on"})
-    say("Sir, Maghrib is in 10 minutes, at 4:42 PM.")
-    say("Sir, it's time for Maghrib.")
+    say("Sir, it's time: tea.")
+    say("Sir, your pizza timer is done.")
+    say("Here's an idea for later.")
     modes.set_game_mode({"mode": "off"})
-    assert len(said) == 2
+    assert said[:2] == ["Sir, it's time: tea.", "Sir, your pizza timer is done."]
 
 
 def test_maximised_apps_are_not_games():

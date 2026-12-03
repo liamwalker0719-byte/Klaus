@@ -1,6 +1,6 @@
 """Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
-  1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
+  1. Listens for "Hikari" or "Klaus" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
   2. Records what you say and turns it into text (Groq's free Whisper; the
      small local Whisper when the internet is down, if it's installed).
   3. Answers:
@@ -85,7 +85,6 @@ SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
-          "If he speaks Arabic, you are Nour: reply in Arabic. "
           "Never make things up. " + PERSONA + " Now: {now}.{extra}")
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
@@ -311,7 +310,7 @@ _timers = []  # (when, label)
 
 def _clean(text):
     t = re.sub(r"[^\w\s:']", " ", (text or "").lower())
-    t = re.sub(r"^\s*(hey\s+)?(?:jarvis|hikari|nour|noor)\s+", "", t)
+    t = re.sub(r"^\s*(hey\s+)?(?:jarvis|hikari|klaus)\s+", "", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -333,8 +332,6 @@ def fixed_command(text, speak=None, now=None, keys=None):
     if light:
         return light
     now = now or datetime.now()
-    if PRAYER_WORDS.search(t):
-        return prayer_answer(t, now)
     if re.search(r"\b(what time|the time|time is it)\b", t):
         return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
     if re.search(r"\b(what day|the date|today's date|what's the date)\b", t):
@@ -355,52 +352,6 @@ def fixed_command(text, speak=None, now=None, keys=None):
     if re.fullmatch(r"(are you there|you there|hello|hi|testing)", t):
         return "At your service, sir."
     return None
-
-
-PRAYER_WORDS = re.compile(r"\b(prayers?|salah|salat|adhan|azan|fajr|fajer|dhuhr|duhr|zuhr|thuhr|asr|maghrib|"
-                          r"magrib|isha|ishaa)\b")
-PRAYERS = ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
-_SPOKEN = {"Fajr": r"fajr|fajer", "Dhuhr": r"dhuhr|duhr|zuhr|thuhr", "Asr": r"asr", "Maghrib": r"maghrib|magrib",
-           "Isha": r"isha|ishaa"}
-_prayer_days = {}  # "DD-MM-YYYY" -> {"Fajr": "05:59", ...}
-
-
-def prayer_times(day):
-    """Today's prayer times for home (aladhan.com, ISNA like the PC). None if it can't be reached."""
-    key = day.strftime("%d-%m-%Y")
-    if key not in _prayer_days:
-        try:
-            r = requests.get("https://api.aladhan.com/v1/timings/" + key, timeout=6,
-                             params={"latitude": HOME[0], "longitude": HOME[1], "method": 2, "school": 0})
-            timings = r.json()["data"]["timings"]
-            _prayer_days[key] = {p: timings[p][:5] for p in PRAYERS}
-        except Exception as e:
-            log("prayer times failed: {}: {}".format(type(e).__name__, e))
-            return None
-    return _prayer_days[key]
-
-
-def prayer_answer(t, now):
-    def clock(day, hhmm):
-        at = datetime.combine(day.date(), datetime.strptime(hhmm, "%H:%M").time())
-        return at, at.strftime("%I:%M %p").lstrip("0")
-    today = prayer_times(now)
-    if not today:
-        return "I can't reach the prayer times right now, sir."
-    for name, pattern in _SPOKEN.items():
-        if re.search(r"\b(?:" + pattern + r")\b", t):
-            at, said = clock(now, today[name])
-            if at < now and not re.search(r"\btoday\b", t):
-                tomorrow = prayer_times(now + timedelta(days=1))
-                if tomorrow:
-                    return "{} is at {} tomorrow, sir.".format(name, clock(now, tomorrow[name])[1])
-            return "{} is at {}, sir.".format(name, said)
-    for name in PRAYERS:
-        at, said = clock(now, today[name])
-        if at > now:
-            return "The next prayer is {} at {}, sir.".format(name, said)
-    tomorrow = prayer_times(now + timedelta(days=1)) or today
-    return "The next prayer is Fajr at {} tomorrow, sir.".format(clock(now, tomorrow["Fajr"])[1])
 
 
 def _say_duration(secs):
@@ -948,7 +899,7 @@ def transcribe(samples, keys):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
-                              data={"model": "whisper-large-v3-turbo"})  # language detected: Arabic works too
+                              data={"model": "whisper-large-v3-turbo"})
             if r.ok:
                 return (r.json().get("text") or "").strip()
             log("Groq Whisper:", r.status_code, r.text[:100])
@@ -966,20 +917,19 @@ def transcribe(samples, keys):
         return ""
 
 
-# Calling him by name: "Hikari" / "Nour" (and "Jarvis") said on its own, like on the PC.
-_EN = (r"(?:jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
+# Calling him by name: "Hikari" / "Klaus" (and "Jarvis") said on its own, like on the PC.
+_EN = (r"(?:klaus|claus|klause|jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
        r"ykorri|hikorri|akari|icari|ikaru|hikali|hi carly|hey carly|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
-_AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|nor|\u0646\u0648\u0631|\u043d\u043e\u0440|\u043d\u0443\u0440)"
-NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(" + _EN + "|" + _AR + r")$")
+NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo)\s+)?(" + _EN + r")$")
 
 
 def name_then_request(text):
     """("rest of the sentence") when he starts with his name: "Hikari, turn the lights off" -> "turn the lights
     off". "" when it's only the name, None when it doesn't start with the name."""
-    t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f0-9%' ]", " ", (text or "").lower())
+    t = re.sub(r"[^a-z0-9%' ]", " ", (text or "").lower())
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"^(?:i'?m|um|uh|oh) ", "", t)
-    m = re.match(r"(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(?:" + _EN + "|" + _AR + r")(?: (?:" + _EN + "|" + _AR + r"))*\b",
+    m = re.match(r"(?:(?:hey|hi|ok|okay|yo)\s+)?(?:" + _EN + r")(?: (?:" + _EN + r"))*\b",
                  t)
     if not m:
         n = _fuzzy_prefix(t)
@@ -1007,9 +957,9 @@ def _fuzzy_prefix(t):
 
 def request_then_name(text):
     """("good morning") for "Good morning, Hikari": a short request that ends with his name. Else None."""
-    t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f0-9%' ]", " ", (text or "").lower())
+    t = re.sub(r"[^a-z0-9%' ]", " ", (text or "").lower())
     t = re.sub(r"\s+", " ", t).strip()
-    m = re.search(r"\b(?:" + _EN + "|" + _AR + r")$", t)
+    m = re.search(r"\b(?:" + _EN + r")$", t)
     cut = m.start() if m else None
     if cut is None:
         words = t.split()
@@ -1561,17 +1511,17 @@ class Hub:
             openwakeword.utils.download_models(["hey_jarvis"])
         except Exception as e:
             log("couldn't download the wake word model ({}); using the copy on disk".format(e))
-        # "Hey Hikari" / "Hey Nour" once trained (wakewords/README.md): put the .onnx
+        # "Hey Hikari" / "Hey Klaus" once trained (wakewords/README.md): put the .onnx
         # files in ~/.jarvis-hub or the repo's wakewords folder. "Hey Jarvis" until then.
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        custom = [p for name in ("hey_hikari.onnx", "hey_nour.onnx")
+        custom = [p for name in ("hey_hikari.onnx", "hey_klaus.onnx")
                   for p in (os.path.join(HUB_DIR, name), os.path.join(here, "wakewords", name)) if os.path.exists(p)]
         model = Model(wakeword_models=["hey_jarvis"] + custom, inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
         spotter = NameSpotter()
         threading.Thread(target=self.pc.watch, daemon=True).start()  # find/pair with the PC, keep checking
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
-        log("listening for 'Hikari', 'Nour' or 'Hey Jarvis'")
+        log("listening for 'Hikari', 'Klaus' or 'Hey Jarvis'")
         self.voice.say("Room hub online, sir.")
         note = updater.pop_note(UPDATE_STATE)
         if note:

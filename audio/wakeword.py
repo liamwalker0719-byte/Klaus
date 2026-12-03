@@ -58,24 +58,8 @@ def _options():
 
 
 def custom_models():
-    """Trained "Hey Nour" / "Hey Hikari" models that are actually on disk."""
+    """Trained "Hey Klaus" / "Hey Hikari" models that are actually on disk."""
     return [p for p in (getattr(config, "CUSTOM_WAKE_WORDS", None) or []) if p and os.path.exists(p)]
-
-
-def model_language(model_name: str):
-    """'ar' for a Nour wake word, 'en' for Hikari, None for the others (Hey Hikari)."""
-    low = (model_name or "").lower()
-    if "nour" in low or "noor" in low:
-        return "ar"
-    if "hikari" in low:
-        return "en"
-    return None
-
-
-def _switch_for(lang):
-    if lang and getattr(config, "AUTO_LANGUAGE", True):
-        from brain import language
-        language.set_language(lang)
 
 
 def _load():
@@ -85,7 +69,7 @@ def _load():
     except Exception as e:
         if not custom_models():
             raise
-        # A broken "Hey Nour"/"Hey Hikari" file must never stop him waking.
+        # A broken "Hey Klaus"/"Hey Hikari" file must never stop him waking.
         print(f"[wake] couldn't load your own wake word models ({type(e).__name__}: {e}); "
               f"using {config.WAKE_WORD_MODEL} and his name only")
         config.CUSTOM_WAKE_WORDS = []
@@ -123,28 +107,17 @@ def take_room_audio():
 
 EN_NAMES = (r"(?:klaus|claus|klause|klouse|close|clause|jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|"
             r"ikari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
-AR_NAMES = r"(?:nour|noor|nur|nuur|noure|noura|noir|نور|نوور)"
-ARABIC_NAMES_EN = r"(?:هيكاري|هيكارى|هكاري|هيكارو)"
-NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi|ya|يا|هاي)[ ,]+)?(" + EN_NAMES + "|" + AR_NAMES + "|"
-                  + ARABIC_NAMES_EN + r")$")
+NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi)[ ,]+)?(" + EN_NAMES + r")$")
 
 
 def _clean(text):
-    text = re.sub(r"[^a-z\u0620-\u064a ,]", "", (text or "").lower()).replace(",", " ")
+    text = re.sub(r"[^a-z ,]", "", (text or "").lower()).replace(",", " ")
     return re.sub(r"\s+", " ", text).strip()
 
 
 def is_name(text: str) -> bool:
-    """True if the transcript is just his name ("Hikari", "Nour?", "يا نور", "Hey Hikari.")."""
+    """True if the transcript is just his name ("Klaus", "Klaus?", "Hey Klaus.")."""
     return bool(NAME.match(_clean(text)))
-
-
-def name_language(text: str):
-    """'ar' if he was called Nour, 'en' if Hikari (or Hikari), None if it wasn't his name."""
-    m = NAME.match(_clean(text))
-    if not m:
-        return None
-    return "ar" if re.fullmatch(AR_NAMES, m.group(1)) else "en"
 
 
 class NameSpotter:
@@ -200,8 +173,6 @@ def _heard_name(audio, quiet: bool = False) -> bool:
     from audio.stt import transcribe
     text = transcribe(audio.astype(np.float32) / 32768.0, hints=False, name_check=True)
     named = is_name(text)
-    if named:
-        _switch_for(name_language(text))
     if config.WAKE_DEBUG or (text and (named or not quiet)):
         print(f"[wake] short word heard: {text!r}")
     return named
@@ -236,7 +207,6 @@ def wait_for_wake_word(stream, poll=None):
         if score > config.WAKE_THRESHOLD:
             hits += 1
             if hits >= config.WAKE_CONSECUTIVE_FRAMES:
-                _switch_for(model_language(best))
                 _model.reset()
                 return
         else:

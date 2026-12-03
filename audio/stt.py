@@ -1,5 +1,4 @@
 """Speech-to-text with faster-whisper (runs locally)."""
-import re
 import threading
 import time
 
@@ -108,34 +107,12 @@ def _model_retry():
     _model = _load()
 
 
-LANGUAGES = ("en", "ar")
-last_language = "en"   # what the last thing heard was spoken in
-
-
-def _english_only() -> bool:
-    name = str(getattr(_model, "model_name", "") or config.WHISPER_MODEL)
-    return name.endswith(".en")
-
-
-def _pick_language(info):
-    """Whisper's guess, kept to English or Arabic: noise or an accent sometimes
-    reads as Urdu, Persian or Welsh, which would come out in the wrong script."""
-    guess = getattr(info, "language", None)
-    if guess in LANGUAGES:
-        return guess
-    probs = dict(getattr(info, "all_language_probs", None) or [])
-    if probs:
-        return max(LANGUAGES, key=lambda l: probs.get(l, 0.0))
-    from brain import language
-    return language.current()
-
-
-NAME_PROMPT = "Klaus? Nour? Hey Klaus. Ya Nour."
+NAME_PROMPT = "Klaus? Hey Klaus."
 
 
 def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
-    """hints=False for the "was that his name?" check, where hinting "Hikari"
-    would make other short words sound like it."""
+    """hints=False for the "was that his name?" check, where hinting "Klaus"
+    would make other short words sound like it. Always English."""
     if len(audio) == 0:
         return ""
     if not _ready.is_set():
@@ -143,109 +120,26 @@ def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
         _ready.wait(120)
     if _model is None:
         _model_retry()
-    global last_language
-    opts = dict(language=None, beam_size=max(1, int(getattr(config, "WHISPER_BEAM_SIZE", 1))),
+    opts = dict(language="en", beam_size=max(1, int(getattr(config, "WHISPER_BEAM_SIZE", 1))),
                 vad_filter=True, without_timestamps=True, condition_on_previous_text=False,
                 # keep a little sound either side of each stretch of speech, so a
                 # quiet last word isn't trimmed off ("...the whiteboard" -> "...the")
                 vad_parameters={"speech_pad_ms": 400})
     prompt = hint() if hints else ""
     if name_check:
-        # "Was that his name?": one short word. Read it in English letters with
-        # his names as the hint, so "Hikari" and "Nour" come out spelled right
-        # (with no hint and auto language, a lone "Hikari" was heard as
-        # Japanese, "Hi Carrie" or "Ikari").
-        opts["language"] = "en"
+        # "Was that his name?": one short word, with his name as the hint so it comes out spelled right.
         opts["initial_prompt"] = NAME_PROMPT
-        try:
-            segments, _ = _model.transcribe(audio, **opts)
-            return " ".join(s.text.strip() for s in segments).strip()
-        except TypeError:
-            segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
-            return " ".join(s.text.strip() for s in segments).strip()
-    if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
-        from brain import language
-        opts["language"] = "en" if _english_only() else language.current()
-    if prompt and opts["language"] != "ar":
+    elif prompt:
         opts["initial_prompt"] = prompt
     try:
-        segments, info = _model.transcribe(audio, **opts)
-        lang = opts["language"] or _pick_language(info)
-        if opts["language"] is None and (lang != getattr(info, "language", lang)
-                                         or (lang == "ar" and "initial_prompt" in opts)):
-            # Heard as another language (read it again as English or Arabic), or
-            # Arabic with the English word hint (drop it). Segments are only
-            # decoded when read, so this costs just the quick language check.
-            opts["language"] = lang
-            if lang == "ar":
-                opts.pop("initial_prompt", None)
-            segments, info = _model.transcribe(audio, **opts)
-        last_language = lang
+        segments, _ = _model.transcribe(audio, **opts)
         text = " ".join(s.text.strip() for s in segments).strip()
     except TypeError:   # an older faster-whisper without some option: the plain way
-        lang = opts["language"]
-        segments, info = _model.transcribe(audio, language=lang, beam_size=1, vad_filter=True)
-        lang = lang or _pick_language(info)
-        last_language = lang
+        segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
         text = " ".join(s.text.strip() for s in segments).strip()
-    if hints and _maybe_arabic(lang, info):
-        # The small local model hears Arabic (and dialects) poorly: ask Groq's
-        # free large Whisper, which is far better at it.
-        better = _cloud_transcribe(audio)
-        if better:
-            text = better
-            last_language = "ar" if _has_arabic(better) else "en"
-    if text:
-        print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'}")
+    if name_check:
+        return text
     return "" if prompt and _echoes_hint(text, prompt) else text
-
-
-GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
-
-
-def _has_arabic(text):
-    return bool(re.search(r"[\u0620-\u064a]", text or ""))
-
-
-def _maybe_arabic(lang, info) -> bool:
-    """Arabic, or English the model wasn't sure about while Arabic was close."""
-    if lang == "ar":
-        return True
-    probs = dict(getattr(info, "all_language_probs", None) or [])
-    return probs.get("ar", 0.0) >= 0.15
-
-
-def _cloud_transcribe(audio) -> str:
-    """Groq's whisper-large-v3-turbo (free with GROQ_API_KEY), language
-    detected by it. '' when there's no key, no internet or it fails."""
-    key = getattr(config, "GROQ_API_KEY", None)
-    if not key or not getattr(config, "ARABIC_CLOUD_STT", True):
-        return ""
-    try:
-        import io
-        import wave
-        import requests
-        from brain import network
-        if not network.online():
-            return ""
-        pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(16000)
-            w.writeframes(pcm.tobytes())
-        r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": f"Bearer {key}"},
-                          files={"file": ("speech.wav", buf.getvalue(), "audio/wav")},
-                          data={"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3-turbo"),
-                                "temperature": "0"})
-        if not r.ok:
-            print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
-            return ""
-        return (r.json().get("text") or "").strip()
-    except Exception as e:
-        print(f"[stt] Groq Whisper failed ({type(e).__name__}); using the local result")
-        return ""
 
 
 def _echoes_hint(text: str, prompt: str) -> bool:

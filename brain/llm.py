@@ -53,14 +53,10 @@ def _system_prompt(about: str = "") -> str:
     now = datetime.now().astimezone()
     hour = now.strftime("%I").lstrip("0") or "12"
     stamp = now.strftime(f"%A %d %B %Y, {hour}:%M %p")
-    from brain import language
-    try:
-        from skills import prayer
-        next_prayer = " " + prayer.prompt_line()
-    except Exception:
-        next_prayer = ""
-    prompt = (f"{config.SYSTEM_PROMPT} {language.prompt_line()} {settings.prompt_lines()}{_HISTORY_NOTE}"
-              f"\nCurrent local date and time: {stamp} ({now.tzname()}).{next_prayer.rstrip()}")
+    name = getattr(config, "NAME_EN", "Klaus")
+    prompt = (f"{config.SYSTEM_PROMPT} Your name is {name}; never call yourself Hikari. Reply in English. "
+              f"{settings.prompt_lines()}{_HISTORY_NOTE}"
+              f"\nCurrent local date and time: {stamp} ({now.tzname()}).")
     facts = memory.load_facts()
     # Many facts: only the ones that matter for what he just said (and the last reply).
     recent = _history[-1]["content"] if _history else ""
@@ -712,7 +708,7 @@ def _no_model_turn(request, followup, said, tools_used):
 
 
 def _music_offer_turn(request, said, tools_used):
-    """ "Play some music" -> "Want one of your playlists? The Playlist, Performative, or Quran?", then plays
+    """ "Play some music" -> "Want one of your playlists? The Playlist or Performative?", then plays
     the one he picks. No model either way (a generator; returns True if it answered). Naming something
     else ("play some Drake") goes the usual way."""
     from skills import music

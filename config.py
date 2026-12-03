@@ -176,19 +176,9 @@ VOICE = "jarvis"                         # a name from VOICES below
 VOICES = {
     "jarvis": "536d3a5e000945adb7038665781a4aca",   # Hikari (English), Dec 2
     "old": "e13fa398a7f445a685316a3de6089ce7",      # previous Hikari voice
-    "nour": "f634d7248e37421baa1494d46baa6f5d",   # Arabic
 }
-# Two names: Klaus speaks English, Nour speaks Arabic (brain/language.py).
 NAME_EN = "Klaus"
 GREETING = "Klaus, at your service, sir."   # said once when he starts
-NAME_AR = "Nour"
-LANGUAGE = "en"                          # language at first start: "en" or "ar"
-AUTO_LANGUAGE = True                     # switch to whichever language you speak
-ARABIC_CLOUD_STT = True                  # Arabic speech goes to Groq's free large Whisper (much better than local)
-ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
-ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"
-QURAN_RECITER = "ar.alafasy"              # Mishary Alafasy (alquran.cloud audio edition)
-QURAN_TRANSLATION = "en.sahih"            # Saheeh International   # Piper voice for Arabic when Fish is unavailable
 
 # --- Skills ---
 # Arduino over USB (flash hardware/arduino/jarvis_bridge first). Port is found
@@ -264,7 +254,7 @@ MUSIC_APP = "apple music"
 MUSIC_OPEN_WAIT = 3                      # seconds to let the app open before searching
 # His own saved Apple Music playlists. "Play some music" (nothing named) makes Hikari ask which
 # of these first. Edit the list here, or set JARVIS_PLAYLISTS=Name 1, Name 2 in .env. Empty = don't ask.
-MY_PLAYLISTS = [p.strip() for p in os.getenv("JARVIS_PLAYLISTS", "The Playlist, Performative, Quran").split(",")
+MY_PLAYLISTS = [p.strip() for p in os.getenv("JARVIS_PLAYLISTS", "The Playlist, Performative").split(",")
                 if p.strip()]
 # His own YouTube playlists: "play my Nightcore playlist" opens the whole playlist on YouTube.
 # (The room hub has the same two built in, in hub/room_music.py.)
@@ -311,11 +301,10 @@ DICTATION_KEY = "f9"
 # "wake"  = say "Hey Klaus"
 MODE = "wake"
 WAKE_WORD_MODEL = "hey_jarvis"
-# Your own trained wake words ("Hey Nour", "Hey Hikari"): put the .onnx files in
-# ./wakewords (see wakewords/README.md). Used when the file exists; a name with
-# "nour" in it switches him to Arabic, "hikari" to English.
+# Your own trained wake words ("Hey Klaus"): put the .onnx files in
+# ./wakewords (see wakewords/README.md). Used when the file exists.
 CUSTOM_WAKE_WORDS = [
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_nour.onnx"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_klaus.onnx"),
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_hikari.onnx"),
 ]
 WAKE_THRESHOLD = 0.5
@@ -374,7 +363,8 @@ DUCK_VOLUME = 0.2                        # their volume while ducked (0-1 of wha
 # --- Speech-to-text ---
 # Bigger models hear more accurately but take longer. "small.en" (~250 MB, one-time
 # download) mishears far less than "base.en" on a PC; Pi 4/5: "tiny.en" or "base.en".
-# Multilingual models (no ".en") so he understands Arabic too; "small.en" if you only speak English.
+# Speech is always read as English. The ".en" models ("small.en") are a little more accurate
+# for English but a one-time ~480 MB download; "small" is the one already on this PC.
 WHISPER_MODEL = "tiny" if ON_PI else "small"
 WHISPER_FALLBACK_MODEL = "base"       # used if the main one can't load (e.g. no internet for the download)
 WHISPER_BEAM_SIZE = 1                    # readings tried (1 = fastest; 3 is a little more accurate but ~40% slower)

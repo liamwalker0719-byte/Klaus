@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 KEEP = 3000      # newest lines kept
 _lock = threading.Lock()
-_STOP = {"the", "a", "an", "please", "can", "you", "could", "hikari", "nour", "hey", "me", "my", "for", "to",
+_STOP = {"the", "a", "an", "please", "can", "you", "could", "hikari", "klaus", "hey", "me", "my", "for", "to",
          "is", "what", "what's", "whats", "tell", "sir", "and", "now", "of", "it", "on", "in", "i", "do"}
 
 

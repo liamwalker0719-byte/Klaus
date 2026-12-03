@@ -7,7 +7,7 @@ Needs: pip install scikit-learn scipy tqdm
 
 It checks the built-in "Hey Jarvis" wake word (the one openWakeWord ships),
 so say "Hey Jarvis" here, not "Hey Hikari": that one needs its own model
-(wakewords/README.md). Calling him "Hikari" or "Nour" by name never needs this.
+(wakewords/README.md). Calling him "Klaus" by name never needs this.
 
 It records you saying "Hey Jarvis" a few times, then some ordinary talking
 and room noise, and trains openWakeWord's "custom verifier" on them

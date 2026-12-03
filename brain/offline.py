@@ -133,7 +133,7 @@ def _command(t: str, macros: bool = True):
         found = _macros.parse(t)
         if found:
             return found
-    if re.fullmatch(r"(?:(?:go |please )?update (?:yourself|hikari|jarvis|nour)|check for (?:an? )?updates?|"
+    if re.fullmatch(r"(?:(?:go |please )?update (?:yourself|hikari|jarvis|klaus)|check for (?:an? )?updates?|"
                     r"get (?:the )?(?:latest|newest) (?:version|update|release))(?: now| please)?", t):
         # Run it, never let a model claim it ("I'm now running the latest version": it needs a restart).
         return "update_hikari", {}

@@ -18,7 +18,7 @@ import sounddevice as sd
 
 import config
 from audio import echo, voice_fx
-from brain import language, network, settings, textfix
+from brain import network, settings, textfix
 
 # Only one thing talks at a time (e.g. a timer going off while Hikari is mid-sentence).
 _speaking = threading.RLock()
@@ -40,7 +40,7 @@ def _fish_request(text: str, stream: bool, voice: str = None):
             },
             json={
                 "text": text,
-                "reference_id": voice or language.voice_for(text),
+                "reference_id": voice or settings.voice_id(),
                 "format": "pcm",
                 "sample_rate": FISH_RATE,
                 "latency": "balanced",
@@ -262,10 +262,7 @@ def _synth_kokoro(text: str, voice: str = None):
 
 
 def _synth_local(text: str):
-    """The chosen offline voice; Piper if Kokoro isn't ready. Arabic uses the
-    Arabic Piper voice (Kokoro has none)."""
-    if language.is_arabic(text):
-        return _synth_piper(text, getattr(config, "ARABIC_OFFLINE_VOICE", "ar_JO-kareem-medium"))
+    """The chosen offline voice; Piper if Kokoro isn't ready."""
     return _synth_kokoro(text) or _synth_piper(text)
 
 
@@ -419,31 +416,15 @@ class StreamClip:
             return self.chunks[i] if len(self.chunks) > i else None
 
 
-class MultiClip:
-    """A sentence mixing English and Arabic ("Hello in Arabic is مرحبا"): one
-    clip per stretch, each in its own voice, played one after another."""
-
-    def __init__(self, text: str, parts):
-        self.text = text
-        self.parts = parts  # [(piece, clip or None)]
-
-
-def _synth_one(text: str):
-    if _fish_ok and network.online():
-        return StreamClip(text)
-    return _synth_local(text)
-
-
 def synthesize(text: str):
     """Start turning text into audio without playing it. Returns something
     play() understands, or None if only the system voice is left (it can't
     render to audio)."""
     echo.said(text)   # the room hub's mic may hear this: don't take it as his words
     text = textfix.for_speech(text)
-    runs = language.split_runs(text)
-    if len(runs) > 1:
-        return MultiClip(text, [(piece, _synth_one(piece)) for _, piece in runs])
-    return _synth_one(text)
+    if _fish_ok and network.online():
+        return StreamClip(text)
+    return _synth_local(text)
 
 
 _stop = threading.Event()
@@ -516,16 +497,6 @@ def _play_stream(clip: StreamClip) -> bool:
 
 def play(clip):
     global _now_playing
-    if isinstance(clip, MultiClip):
-        _stop.clear()
-        for piece, part in clip.parts:
-            if _stop.is_set():
-                break
-            if part is None:
-                speak_system(piece)
-            else:
-                play(part)
-        return
     if isinstance(clip, StreamClip):
         if not _play_stream(clip) and not _stop.is_set():
             speak_system(clip.text)

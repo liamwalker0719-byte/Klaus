@@ -22,7 +22,7 @@ Ones marked **(offline)** need no AI model and no internet.
 - "Show me how to add slide numbers": the pointer walks you through it.
 - "Split the screen, the doc on one side and the slides on the other": snaps both windows.
 - "Open YouTube and search for lo-fi music": clicks and types on your real desktop (push the mouse into a corner to stop).
-- Highlight text, then "make this more formal" / "translate this to Arabic": rewrites it in place.
+- Highlight text, then "make this more formal" / "translate this to French": rewrites it in place.
 - Hold **F9** and talk: dictates into any app.
 - "Turn on dark mode", "open Bluetooth settings", "brightness 40": instant PC actions.
 
@@ -36,11 +36,10 @@ Ones marked **(offline)** need no AI model and no internet.
 - "What's 3.2 kN times 45 mm in newton metres?": exact unit maths, never guessed.
 - "Explain what I copied" / "solve this": works on your clipboard.
 
-## Habits, goals and prayer
+## Habits and goals
 
 - "Track a habit: workout", then "I did my workout": streaks and weekly recap; he asks in the evening. **(offline)**
 - "New goal: read 12 books", "add 1 to read 12 books", "how are my goals?" **(offline)**
-- "When is Maghrib?" / "what are today's prayer times?": reminds you 10 minutes before each prayer automatically.
 
 ## Whiteboard and making things
 

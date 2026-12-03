@@ -74,7 +74,7 @@ Wake word → Whisper → Claude → Piper voice. Runs on Windows now and on a R
    ```
    python main.py
    ```
-   Say **"Hikari"** (or **"Nour"** for Arabic), then a short pause, then talk. A trained "Hey Hikari" wake word
+   Say **"Klaus"**, then a short pause, then talk. A trained "Hey Hikari" wake word
    is optional (`wakewords/README.md`); until you add one, "Hey Jarvis" still works too. Say **"Goodbye Hikari"** to quit.
 
 ## Without internet
@@ -258,7 +258,7 @@ Hikari can use tools (all free, no extra API keys):
 - **Dictation**: hold **F9** (`DICTATION_KEY`), talk, let go, and your words are typed into whatever app you're in.
   Speech is turned into text on your PC; nothing is sent anywhere.
 - **Edit by voice**: highlight text in any app and say "Hikari, make this more formal" / "fix the grammar" /
-  "translate this to Arabic". He rewrites it and pastes it over the selection. (Ask by voice, so that app keeps focus.)
+  "translate this to French". He rewrites it and pastes it over the selection. (Ask by voice, so that app keeps focus.)
 - **Share prices** (Yahoo Finance): "what is Nvidia trading at?".
 - **PC control**: "open Spotify", "volume up", "set the volume to 30", "mute", "pause the music", "next song", "lock the PC".
   Apps come from the Start menu or the `APPS` list in `config.py`.
@@ -275,8 +275,8 @@ Hikari can use tools (all free, no extra API keys):
   "change it to..." rewrites it and "no" or "cancel" drops it.
 - **Play music**: "play Blinding Lights", "play some Drake", "put on my workout playlist". Hikari opens Apple Music
   and uses screen control to search and press play (takes several seconds and needs Claude). Pause/next use the media keys.
-  "Play some music" with nothing named makes Hikari ask first: "Want one of your playlists? The Playlist, Performative,
-  or Quran?" Say a name ("Performative", "the first one") and it opens that playlist from your Library; "no" resumes
+  "Play some music" with nothing named makes Hikari ask first: "Want one of your playlists? The Playlist or
+  Performative?" Say a name ("Performative", "the first one") and it opens that playlist from your Library; "no" resumes
   what was on; naming something else plays that. Edit the list in `MY_PLAYLISTS` (config.py) or `JARVIS_PLAYLISTS` in .env.
 - **Quick PC actions (no screenshots)**: "open Bluetooth settings", "turn on dark mode", "search YouTube for lo-fi",
   "open my Downloads", "brightness 40". These run directly, so they're instant and cost nothing extra.
@@ -658,19 +658,3 @@ hardware/      Arduino sketch Hikari talks to over USB
 skills/        tools Hikari can use (timers, weather, web search, memory)
 ```
 
-## Arabic mode: Nour and Hikari
-
-He has two names: **Hikari** speaks English and **Nour** speaks Arabic. Speak
-Arabic and he answers as Nour, in Arabic, in the Nour Fish voice; speak English
-and Hikari is back (`AUTO_LANGUAGE`). Or say "speak Arabic" / "تكلم إنجليزي".
-Call him by name ("Nour", "يا نور", "Hikari"), or train "Hey Nour" / "Hey Hikari"
-wake words (see `wakewords/README.md`). Mixed sentences ("hello in Arabic is
-مرحبا") are read with each part in its own voice. Offline Arabic uses the Piper
-voice `ar_JO-kareem-medium` (downloads the first time).
-
-### Quran
-
-"Read Ayat al-Kursi", "what does 2:255 mean", "find the ayah about patience",
-"play Surah Al-Mulk", "شغل سورة الكهف", "stop the recitation". Text comes from
-alquran.cloud (downloaded once to memory/quran, then offline); recitation is
-Mishary Alafasy (`QURAN_RECITER`), played with `pip install miniaudio`.

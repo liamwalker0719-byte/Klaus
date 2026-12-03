@@ -54,7 +54,7 @@ def test_no_paid_screen_control_by_default_youtube_instead(monkeypatch):
 # ---------- "Play some music" -> his saved playlists first ----------
 from brain import llm  # noqa: E402
 
-PLAYLISTS = ["The Playlist", "Performative", "Quran"]
+PLAYLISTS = ["The Playlist", "Performative", "Gym"]
 
 
 @pytest.fixture
@@ -84,14 +84,14 @@ def test_no_playlists_no_offer(monkeypatch):
 
 
 def test_question_lists_his_playlists(mine):
-    assert music.offer_question() == "Want one of your playlists? The Playlist, Performative, or Quran?"
+    assert music.offer_question() == "Want one of your playlists? The Playlist, Performative, or Gym?"
     assert music.offer_open()
 
 
 @pytest.mark.parametrize("text,name", [("Performative", "Performative"), ("the playlist", "The Playlist"),
-                                       ("play the Quran", "Quran"), ("Koran please", "Quran"),
-                                       ("the Quran playlist", "Quran"), ("Performitive", "Performative"),
-                                       ("the first one", "The Playlist"), ("the last one", "Quran"),
+                                       ("play the Gym one", "Gym"),
+                                       ("the Gym playlist", "Gym"), ("Performitive", "Performative"),
+                                       ("the first one", "The Playlist"), ("the last one", "Gym"),
                                        ("yeah, The Playlist", "The Playlist")])
 def test_pick_playlist(mine, text, name):
     assert music.pick_playlist(text) == name
@@ -101,7 +101,7 @@ def test_answers_only_count_right_after_the_question(mine, monkeypatch):
     assert music.answer_offer("Performative") is None          # never asked
     music.offer_question()
     assert music.answer_offer("Performative") == ("playlist", "Performative")
-    assert music.answer_offer("Quran") is None                 # one answer per question
+    assert music.answer_offer("Gym") is None                 # one answer per question
     music.offer_question()
     assert music.answer_offer("no, just play something") == ("decline", None)
     music.offer_question()
@@ -125,9 +125,9 @@ def test_his_playlist_falls_back_to_search(mine, monkeypatch):
     monkeypatch.setattr(pc_control, "open_app", lambda a: opened.append(1) or "Opened apple music.")
     monkeypatch.setattr(music.time, "sleep", lambda s: None)
     monkeypatch.setattr(music.ui_automation, "play_library_playlist", lambda app, name: None)
-    monkeypatch.setattr(music.ui_automation, "play_in_app", lambda app, q: searched.append(q) or "Quran")
-    assert music.play_music({"query": "Quran", "kind": "playlist"}) == "Playing: Quran."
-    assert searched == ["Quran"] and len(opened) == 1          # the app is opened once
+    monkeypatch.setattr(music.ui_automation, "play_in_app", lambda app, q: searched.append(q) or "Gym")
+    assert music.play_music({"query": "Gym", "kind": "playlist"}) == "Playing: Gym."
+    assert searched == ["Gym"] and len(opened) == 1          # the app is opened once
 
 
 def test_model_with_empty_query_gets_the_question(mine):
@@ -143,7 +143,7 @@ def test_conversation_asks_then_plays_without_a_model(mine, monkeypatch):
     _no_model(monkeypatch)
     ran = []
     monkeypatch.setattr(llm.skills, "run", lambda name, args: ran.append((name, args)) or "Playing Performative.")
-    assert llm.think("play some music") == "Want one of your playlists? The Playlist, Performative, or Quran?"
+    assert llm.think("play some music") == "Want one of your playlists? The Playlist, Performative, or Gym?"
     assert ran == []
     assert " ".join(llm.think_stream("performative", followup=True)) == "Playing Performative."
     assert ran == [("play_music", {"query": "Performative", "kind": "playlist"})]
@@ -160,7 +160,7 @@ def test_conversation_decline_resumes(mine, monkeypatch):
 
 def test_named_playlist_plays_with_no_model():
     from skills import music
-    for said, want in (("play my gym playlist", "gym"), ("Hikari, put on the Quran playlist please", "Quran"),
+    for said, want in (("play my gym playlist", "gym"), ("Hikari, put on the Gym playlist please", "Gym"),
                        ("can you play my Performative playlist", "Performative"),
                        ("shuffle my workout play list", "workout")):
         assert music.playlist_request(said) == want, said

@@ -49,3 +49,15 @@ def rgb(hexcolour, fallback=(180, 77, 255)):
         return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
     except (AttributeError, ValueError, IndexError):
         return fallback
+
+
+# ----- the violet core page (ui/klaus.html) -----
+# The corner text panel (gui.py) uses these so it looks like that page.
+CORE_BG = "#08060d"          # the page background
+CORE_LINE = "#372a42"        # the line under the KLAUS header, the panel's border
+CORE_TEXT = "#eae2f7"        # body text
+CORE_MUTED = "#b8a6ca"       # the status label, hints
+CORE_DOT = "#cc93ff"         # the dot before the status
+CORE_FIELD = "#100d16"       # the state buttons' strip: here, the text box
+CORE_FIELD_EDGE = "#44334f"  # its border
+CORE_FOCUS = "#dfb5ff"       # its border while you type

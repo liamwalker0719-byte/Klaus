@@ -1,13 +1,16 @@
-"""HIKARI corner widget: a small orb of particles that sits on top of your
-other windows in the top-right corner of the screen.
+"""KLAUS corner widget: a small orb of particles that sits on top of your
+other windows in the top-right corner of the screen, and a text panel that
+looks like the violet core page (ui/klaus.html).
 
     python gui.py          (or: python main.py --gui)
 
 - Click the orb to talk (no wake word needed); click again while he's
-  speaking to stop him. "Hey Hikari" keeps working as usual.
+  speaking to stop him. "Hey Klaus" keeps working as usual.
 - Drag the orb to move it.
-- While you talk to him a panel slides out next to the orb with what you
-  said, his reply and a box to type in. It tucks away again when he's done.
+- While you talk to him a panel fades in next to the orb with what you
+  said, his reply and a box to type in. It fades away again when he's done.
+  Drag the panel to put it anywhere on any screen; it opens there from then
+  on. Right-click > "Put the text panel back by the orb" undoes that.
 - Right-click the orb for: type a message, Settings (voice, colours, size,
   text box, wake word, microphone and more; saved for next time), move back
   to the corner, quit. Click the panel to open the text box; Esc closes it.
@@ -56,18 +59,15 @@ IS_WINDOWS = sys.platform == "win32"
 KEY = "#010203" if IS_WINDOWS else theme.BG
 PANEL, PANEL_EDGE = theme.PANEL, theme.EDGE
 TEXT, MUTED = theme.TEXT, theme.MUTED
-YOU_TEXT = theme.GOLD
-ACCENT = theme.AMBER   # the task chip's progress bar
-SHADOW = "#000000"   # behind the text; not the see-through KEY colour
-# On Windows the window stays one size and the panel area is see-through;
-# elsewhere (no see-through colour) it shrinks to the orb when collapsed.
-FIXED_SIZE = IS_WINDOWS
 SANS = theme.SANS
 MONO = theme.MONO
 
 ORB = 128            # size of the round orb, in pixels
-PANEL_W = 330        # width of the panel that slides out
-PANEL_H = 190
+PANEL_W = 340        # the text panel (a card like ui/klaus.html)
+PANEL_H = 200
+PAD = 18             # the card's inner margin
+RULE_Y = 42          # the hairline under "KLAUS" (the task's progress bar runs along it)
+FIELD_H = 32         # the text box strip at the bottom
 MARGIN = (24, 24)    # distance from the right and top of the screen
 COLLAPSE_AFTER = 7   # seconds of quiet before the panel tucks away
 SHELL_DOTS = 120     # glowing dots on the shell
@@ -75,7 +75,7 @@ FRAGMENTS = 44       # short line fragments on the shell (the "glitchy" bits)
 RIM_ARCS = 24        # short glowing arcs around the edge
 FPS = 60             # Settings > Reduce animations: 30, and no slides, fades or ripples
 CALM_FPS = 30
-PANEL_ANIM = 0.24    # seconds for the text panel to slide and fade in or out
+PANEL_ANIM = 0.24    # seconds for the text panel to fade in or out
 
 # status -> (label, colour, spin, swirl, resting ripple)
 SILVER = theme.rgb(theme.ORB["idle"])   # resting colour (name kept for older code)
@@ -312,10 +312,11 @@ class JarvisWidget:
         self.last_activity = 0.0
         self.you_text, self.jarvis_text, self.jarvis_turn_open = "", "", False
         self.drag = None
+        self.pdrag = None                      # dragging the text panel
         self.typing = False
         self.canvas = self.entry = self.hit = self.orbwin = None
         self.settings_window = None
-        self.reveal, self.slid = 0.0, 0.0      # panel animation: 0 hidden .. 1 shown
+        self.reveal = 0.0                      # panel fade: 0 hidden .. 1 shown
         self.task = None                       # {"label", "step", "total", "done", "ok", "at"}
         self.last_tick = time.perf_counter()
         self.started = time.time()
@@ -331,13 +332,14 @@ class JarvisWidget:
         self.menu.add_command(label="Type a message", command=self.open_typing)
         self.menu.add_command(label="Settings...", command=self.open_settings)
         self.menu.add_command(label="Move back to the corner", command=self.to_corner)
+        self.menu.add_command(label="Put the text panel back by the orb", command=self.panel_by_orb)
         if IS_WINDOWS:
             import autostart
             self.autostart = tk.BooleanVar(value=autostart.is_on())
             self.menu.add_checkbutton(label="Start with Windows", variable=self.autostart,
                                       command=lambda: print("[gui] " + autostart.set_on(self.autostart.get())))
         self.menu.add_separator()
-        self.menu.add_command(label="Quit Hikari", command=lambda: os._exit(0))
+        self.menu.add_command(label="Quit Klaus", command=lambda: os._exit(0))
 
         self.load_settings()
         self.right, self.top = self._start_position()
@@ -359,6 +361,8 @@ class JarvisWidget:
                         for name, key in (("idle", "orb"), ("listening", "listening"),
                                           ("thinking", "thinking"), ("speaking", "speaking"))}
         self.text_colour = self.prefs["text_color"]
+        pos = self.prefs.get("panel_position")
+        self.panel_pos = tuple(pos) if pos else None   # None: beside the orb
         self.calm = bool(self.prefs.get("reduce_motion"))
 
     def _frame_ms(self):
@@ -432,58 +436,53 @@ class JarvisWidget:
     def _build(self):
         S = self.size
         self.flip_x, self.flip_y = self._flips()
-        self.W, self.H = PANEL_W + S, max(S, PANEL_H)
-        self.canvas = c = tk.Canvas(self.root, width=self.W, height=self.H, bg=KEY, highlightthickness=0)
+        W, H = self.W, self.H = PANEL_W, PANEL_H
+        self.canvas = c = tk.Canvas(self.root, width=W, height=H, bg=KEY, highlightthickness=0)
         c.pack(fill="both", expand=True)
-        # orb centre and the panel's top-left corner, inside the canvas
-        self.ox = S / 2 if self.flip_x else PANEL_W + S / 2
-        self.oy = self.H - S / 2 if self.flip_y else S / 2
-        px = S if self.flip_x else 0
-        py = self.H - PANEL_H if self.flip_y else 0
-        self.px, self.py = px, py
-        # No background: the text floats on the desktop like the orb. Each line
-        # has a thin black outline so it stays readable on light windows too.
-        self.panel_items = []
-        self.shadows = {}
-        self.fills = {}
-        self.slid = 0.0
-        self.status_item = self._text(px + 20, py + 18, anchor="w", font=(MONO, 9, "bold"), fill=MUTED)
-        self.you_item = self._text(px + 20, py + 40, anchor="nw", width=PANEL_W - 44, font=(SANS, 9, "bold"),
-                                   fill=YOU_TEXT)
-        self.jarvis_item = self._text(px + 20, py + 62, anchor="nw", width=PANEL_W - 44, font=(SANS, 10, "bold"),
-                                      fill=self.text_colour)
-        # On Windows the KEY colour is see-through, so the text box has no fill either.
-        self.entry = tk.Entry(self.root, font=(SANS, 10, "bold"), bg=KEY, fg=self.text_colour,
-                              insertbackground=self.text_colour, relief="flat", highlightthickness=1,
-                              highlightbackground=theme.DIM, highlightcolor=theme.AMBER)
+        # A card like the violet core page (ui/klaus.html): its dark background and
+        # thin border, KLAUS over a hairline with the status and its dot on the
+        # right, and the text box in the strip the page uses for its state buttons.
+        # On Windows the corners outside the card are see-through.
+        self.card = _round_rect(c, 1, 1, W - 2, H - 2, 14, fill=theme.CORE_BG, outline=theme.CORE_LINE)
+        self.title_item = c.create_text(PAD, 24, anchor="w", text="K L A U S", font=(SANS, 12, "bold"),
+                                        fill=theme.CORE_TEXT)
+        self.status_item = c.create_text(W - PAD, 24, anchor="e", font=(MONO, 8), fill=theme.CORE_MUTED)
+        self.dot = c.create_oval(0, 0, 0, 0, fill=theme.CORE_DOT, outline="")
+        self.rule = c.create_line(PAD, RULE_Y, W - PAD, RULE_Y, fill=theme.CORE_LINE)
+        self.you_item = c.create_text(PAD, RULE_Y + 12, anchor="nw", width=W - 2 * PAD, font=(SANS, 9),
+                                      fill=theme.CORE_MUTED)
+        self.jarvis_item = c.create_text(PAD, RULE_Y + 12, anchor="nw", width=W - 2 * PAD, font=(SANS, 10),
+                                         fill=self.text_colour)
+        fy = H - PAD - FIELD_H
+        self.field = _round_rect(c, PAD, fy, W - PAD, fy + FIELD_H, 9, fill=theme.CORE_FIELD,
+                                 outline=theme.CORE_FIELD_EDGE)
+        self.entry = tk.Entry(self.root, font=(SANS, 10), bg=theme.CORE_FIELD, fg=self.text_colour,
+                              insertbackground=self.text_colour, relief="flat", bd=0, highlightthickness=0)
         self.entry.bind("<Return>", lambda e: self.send())
         self.entry.bind("<Escape>", lambda e: self.close_typing())
-        self.entry_xy = (px + 18, py + PANEL_H - 20)
-        self.entry_item = c.create_window(*self.entry_xy, anchor="sw", window=self.entry, width=PANEL_W - 46,
-                                          height=28)
-        self.hint_item = self._text(px + 20, py + PANEL_H - 24, anchor="w", text="> CLICK TO TYPE",
-                                    font=(MONO, 8, "bold"), fill=MUTED)
-        # The task chip: a spinner and a progress bar by the status line while a job runs.
-        self.spinner = c.create_arc(0, 0, 0, 0, start=0, extent=110, style="arc", width=2, outline=MUTED,
-                                    state="hidden")
-        self.tick_mark = self._text(0, py + 18, anchor="w", text="", font=(SANS, 10, "bold"), fill=theme.OK)
-        self.bar_track = c.create_line(px + 20, py + 29, px + PANEL_W - 44, py + 29, fill=theme.FAINT, width=3,
-                                       capstyle="round", state="hidden")
-        self.bar = c.create_line(px + 20, py + 29, px + 20, py + 29, fill=ACCENT, width=3, capstyle="round",
-                                 state="hidden")
+        self.entry.bind("<FocusIn>", lambda e: self._field_edge(theme.CORE_FOCUS))
+        self.entry.bind("<FocusOut>", lambda e: self._field_edge(theme.CORE_FIELD_EDGE))
+        self.entry_xy = (PAD + 12, fy + FIELD_H / 2)
+        self.entry_item = c.create_window(*self.entry_xy, anchor="w", window=self.entry,
+                                          width=W - 2 * PAD - 24, height=22)
+        self.hint_item = c.create_text(PAD + 12, fy + FIELD_H / 2, anchor="w", text="TYPE TO KLAUS",
+                                       font=(MONO, 8), fill=theme.CORE_MUTED)
+        # The task chip: a spinner where the status dot is and a progress bar along the hairline.
+        self.spinner = c.create_arc(0, 0, 0, 0, start=0, extent=110, style="arc", width=2,
+                                    outline=theme.CORE_DOT, state="hidden")
+        self.tick_mark = c.create_text(0, 24, anchor="center", text="", font=(SANS, 10, "bold"), fill=theme.OK)
+        self.bar_track = c.create_line(PAD, RULE_Y, W - PAD, RULE_Y, fill=theme.CORE_FIELD_EDGE, width=2,
+                                       state="hidden")
+        self.bar = c.create_line(PAD, RULE_Y, PAD, RULE_Y, fill=theme.CORE_DOT, width=2, state="hidden")
         self.chip_items = [self.spinner, self.bar_track, self.bar]
-        for item in self.chip_items:
-            c.addtag_withtag("panel", item)
-        for item in (self.status_item, self.you_item, self.jarvis_item, self.hint_item, self.tick_mark):
-            c.addtag_withtag("panel", item)
-            for s in self.shadows[item]:
-                c.addtag_withtag("panel", s)
-        c.tag_bind("panel", "<Button-1>", lambda e: self.open_typing() if self.prefs["show_text_box"] else None)
-        self.panel_items += [self.status_item, self.you_item, self.jarvis_item, self.entry_item, self.hint_item,
-                             self.tick_mark]
-        self.panel_items += [s for group in self.shadows.values() for s in group]
+        self.panel_items = [self.card, self.title_item, self.status_item, self.dot, self.rule, self.you_item,
+                            self.jarvis_item, self.field, self.entry_item, self.hint_item, self.tick_mark]
+        # Drag the panel to move it; a click (no drag) opens the text box.
+        c.bind("<ButtonPress-1>", self._panel_press)
+        c.bind("<B1-Motion>", self._panel_move)
+        c.bind("<ButtonRelease-1>", self._panel_release)
         # The orb has its own small window, so it can glide around the screen
-        # while the text panel stays put in its corner.
+        # while the text panel stays put.
         self.orbwin = ow = tk.Toplevel(self.root)
         ow.overrideredirect(True)
         ow.attributes("-topmost", True)
@@ -502,33 +501,24 @@ class JarvisWidget:
             w.bind("<Button-2>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))  # macOS right-click
         self.hit = self._hit_area() if IS_WINDOWS else None
 
-    OUTLINE = ((-1, 0), (1, 0), (0, -1), (0, 1), (1, 1))
-
-    def _text(self, x, y, **kw):
-        """A text item with a thin black outline: copies of the same text, 1px
-        around it, drawn underneath and kept in step with it."""
-        group = [self.canvas.create_text(x + dx, y + dy, **{**kw, "fill": SHADOW}) for dx, dy in self.OUTLINE]
-        item = self.canvas.create_text(x, y, **kw)
-        self.shadows[item] = group
-        self.fills[item] = kw.get("fill", TEXT)
-        return item
+    def _field_edge(self, colour):
+        try:
+            self.canvas.itemconfigure(self.field, outline=colour)
+        except tk.TclError:
+            pass
 
     def set_text(self, item, **kw):
-        if "fill" in kw:
-            self.fills[item] = kw["fill"]
-            if self.reveal < 1:   # still fading in: the fade puts the colour on
-                kw["fill"] = _hex(_mix((12, 16, 20), _rgb(kw["fill"], (242, 246, 250)), _smooth(self.reveal)))
         self.canvas.itemconfigure(item, **kw)
-        kw.pop("fill", None)
-        if kw:
-            for s in self.shadows[item]:
-                self.canvas.itemconfigure(s, **kw)
 
     def move_text(self, item, x, y):
-        x += self.slid   # mid-slide: keep it in step with the rest of the panel
         self.canvas.coords(item, x, y)
-        for s, (dx, dy) in zip(self.shadows[item], self.OUTLINE):
-            self.canvas.coords(s, x + dx, y + dy)
+
+    def _place_dot(self):
+        """The status dot sits just before the status words, as on the core page."""
+        b = self.canvas.bbox(self.status_item)
+        if b:
+            cx, cy, r = b[0] - 10, (b[1] + b[3]) / 2, 3
+            self.canvas.coords(self.dot, cx - r, cy - r, cx + r, cy + r)
 
     def _round_hit(self, S):
         """Cut the click area down to a disc the size of the orb, so even its
@@ -582,22 +572,28 @@ class JarvisWidget:
         self._place()
 
     def _show_items(self, on):
+        typing = on and self.typing and self.expanded
+        box = self.prefs["show_text_box"]
         for item in self.panel_items:
             show = on
             if item == self.entry_item:
-                show = on and self.typing and self.expanded   # the text box only appears when you click to type
+                show = typing   # the text box only appears when you click to type
                 # Some Tk builds (seen on Windows) ignore "hidden" for embedded
                 # widgets, so also move the box far outside the canvas.
                 self.canvas.coords(item, self.entry_xy if show else (-5000, -5000))
-            elif item == self.hint_item or item in self.shadows.get(self.hint_item, ()):
-                show = on and not self.typing and self.prefs["show_text_box"]
-            elif item == self.tick_mark or item in self.shadows.get(self.tick_mark, ()):
+            elif item == self.hint_item:
+                show = on and box and not self.typing
+            elif item == self.field:
+                show = on and (box or typing)
+            elif item == self.dot:
+                show = on and not self.task   # the task's spinner or tick takes its place
+            elif item == self.tick_mark:
                 show = on and bool(self.task and self.task["done"])
             self.canvas.itemconfigure(item, state="normal" if show else "hidden")
         self._show_chip(on)
 
     def _animate_panel(self, dt):
-        """Slide the panel out from the orb and fade its text in (or back)."""
+        """Fade the panel in when he talks, and out again when he's done."""
         goal = 1.0 if self.expanded else 0.0
         if self.reveal == goal:
             return
@@ -607,17 +603,41 @@ class JarvisWidget:
             self.reveal = min(goal, self.reveal + dt / PANEL_ANIM)
         else:
             self.reveal = max(goal, self.reveal - dt / (PANEL_ANIM * 1.2))
-        e = _smooth(self.reveal)
-        toward_orb = -1 if self.flip_x else 1
-        off = (1 - e) * 22 * toward_orb
-        self.canvas.move("panel", off - self.slid, 0)
-        self.slid = off
-        for item, base in self.fills.items():
-            if item in self.shadows:
-                self.canvas.itemconfigure(item, fill=_hex(_mix((12, 16, 20), _rgb(base, (242, 246, 250)), e)))
+        self._fade(_smooth(self.reveal))
         if self.reveal <= 0 and not self.expanded:
             self._show_items(False)
             self._place()
+
+    def _fade(self, alpha):
+        try:
+            self.root.attributes("-alpha", max(0.0, min(1.0, alpha)))
+        except tk.TclError:   # some window systems can't fade a window: it just appears
+            pass
+
+    def _desktop(self):
+        """(left, top, right, bottom) of all the screens together, so the panel can go on any monitor."""
+        if IS_WINDOWS:
+            try:
+                import ctypes
+                m = ctypes.windll.user32.GetSystemMetrics
+                x, y, w, h = m(76), m(77), m(78), m(79)   # the virtual screen
+                if w > 0 and h > 0:
+                    return x, y, x + w, y + h
+            except Exception:
+                pass
+        return 0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+
+    def _panel_xy(self):
+        """Top-left of the text panel: where he dragged it, or else beside the orb's
+        home, towards the middle of the screen. Always kept on a screen."""
+        if self.panel_pos:
+            x, y = self.panel_pos
+        else:
+            S = self.size
+            x = self.right if self.flip_x else self.right - S - self.W
+            y = self.top + S - self.H if self.flip_y else self.top
+        x0, y0, x1, y1 = self._desktop()
+        return min(max(x, x0), max(x0, x1 - self.W)), min(max(y, y0), max(y0, y1 - self.H))
 
     def _place(self, lift=True):
         # Keep the orb on screen whatever happens (e.g. a different screen size).
@@ -625,28 +645,24 @@ class JarvisWidget:
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         self.right = min(max(self.right, S), sw)
         self.top = min(max(self.top, 0), max(0, sh - S))
-        if not FIXED_SIZE:
-            # No see-through colour here: hide the panel's window while it's tucked away.
-            if not (self.expanded or self.reveal > 0):
-                if self.root.state() != "withdrawn":
-                    self.root.withdraw()
-                self._place_orb(lift)
-                return
-            if self.root.state() == "withdrawn":
-                self.root.deiconify()
-                self.root.after(40, lambda: self._place(lift=False))   # some window systems drop the first move
-        # The panel's window stays one size; its orb slot is left empty (the orb
-        # has its own window) and the see-through colour lets clicks pass through.
-        w, h = self.W, self.H
-        x0, y0 = 0, 0
-        self.canvas.configure(width=w, height=h, scrollregion=(x0, y0, x0 + w, y0 + h))
-        self.canvas.xview_moveto(0)
-        self.canvas.yview_moveto(0)
-        # where the canvas goes so its orb slot lines up with the orb's home (right - S, top)
-        left = self.right - S - (self.ox - S / 2 - x0)
-        top = self.top - (self.oy - S / 2 - y0)
-        self.root.geometry(f"{w}x{h}+{int(left)}+{int(top)}")
+        if not (self.expanded or self.reveal > 0):
+            self._hide_panel()
+            self._place_orb(lift)
+            return
+        if not IS_WINDOWS and self.root.state() == "withdrawn":
+            self.root.deiconify()
+            self.root.after(40, lambda: self._place(lift=False))   # some window systems drop the first move
+        left, top = self._panel_xy()
+        self.root.geometry(f"{self.W}x{self.H}+{int(left)}+{int(top)}")
         self._place_orb(lift)
+
+    def _hide_panel(self):
+        if IS_WINDOWS:
+            # Moved far off screen rather than hidden: showing a hidden window
+            # again can take the keyboard from the app he's typing in.
+            self.root.geometry(f"{self.W}x{self.H}+-32000+-32000")
+        elif self.root.state() != "withdrawn":
+            self.root.withdraw()
 
     def _place_orb(self, lift=True):
         """The orb's window (and its click area) where the orb is now."""
@@ -669,7 +685,7 @@ class JarvisWidget:
 
     def _away(self, pointer, screen) -> bool:
         """After a while with nothing going on, the orb slips off the edge of the
-        screen (Settings > Hide when idle). It comes back for "Hey Hikari", a
+        screen (Settings > Hide when idle). It comes back for "Hey Klaus", a
         reply or a task, or when the mouse touches that edge of the screen."""
         after = int(self.prefs.get("hide_after", 120) or 0)
         if after <= 0 or self.status != "idle" or self.task or self.typing:
@@ -713,13 +729,43 @@ class JarvisWidget:
             self._rebuild()
         self._place()
 
-    def _save_position(self, pos):
+    def _save_position(self, pos, key="position"):
         try:
             from brain import settings
-            settings.save({"position": pos})
-            self.prefs["position"] = pos
+            settings.save({key: pos})
+            self.prefs[key] = pos
         except Exception as e:
-            print(f"[gui] couldn't save where the orb is: {e}")
+            print(f"[gui] couldn't save where the {'orb' if key == 'position' else 'text panel'} is: {e}")
+
+    def panel_by_orb(self):
+        """Right-click menu: the text panel goes back to opening beside the orb."""
+        self.panel_pos = None
+        self._save_position(None, "panel_position")
+        self._place()
+
+    # ----- dragging the text panel -----
+    def _panel_press(self, e):
+        self.pdrag = (e.x_root, e.y_root, *self._panel_xy(), False)
+
+    def _panel_move(self, e):
+        if not self.pdrag:
+            return
+        x0, y0, left, top, moved = self.pdrag
+        dx, dy = e.x_root - x0, e.y_root - y0
+        if moved or abs(dx) + abs(dy) > 5:
+            self.pdrag = (x0, y0, left, top, True)
+            self.panel_pos = (left + dx, top + dy)
+            self.last_activity = time.time()   # stays up while he moves it
+            self._place(lift=False)
+
+    def _panel_release(self, e):
+        moved = self.pdrag and self.pdrag[4]
+        self.pdrag = None
+        if moved:
+            self.panel_pos = self._panel_xy()   # where it really ended up, on a screen
+            self._save_position([int(v) for v in self.panel_pos], "panel_position")   # there next time too
+        elif self.prefs["show_text_box"]:
+            self.open_typing()
 
     # ----- mouse -----
     def _press(self, e):
@@ -837,7 +883,7 @@ class JarvisWidget:
 
     # ----- updates -----
     def _game_hide(self) -> bool:
-        """Game mode (skills/modes.py): every Hikari window stays hidden so the
+        """Game mode (skills/modes.py): every Klaus window stays hidden so the
         game keeps the focus. Returns True while hidden."""
         modes = sys.modules.get("skills.modes")
         # getattr: while skills.modes is still being imported (another thread) it has no quiet_ui yet.
@@ -871,7 +917,7 @@ class JarvisWidget:
                     kind, text = self.events.get_nowait()
                     if kind == "status":
                         self.status = text
-                    elif kind == "hotkey":   # he wants Hikari: show him again
+                    elif kind == "hotkey":   # he wants Klaus: show him again
                         modes = sys.modules.get("skills.modes")
                         if modes:
                             modes.set_game_mode({"mode": "off"})
@@ -928,7 +974,8 @@ class JarvisWidget:
         self._roam(dt)
         self._animate_panel(dt)
         self._animate_chip()
-        if self.task or self.status in ACTIVE or (self.typing and (self.entry.get() or self.root.focus_get() == self.entry)):
+        self._place_dot()
+        if self.task or self.pdrag or self.status in ACTIVE or (self.typing and (self.entry.get() or self.root.focus_get() == self.entry)):
             self.last_activity = time.time()
         self.set_expanded(time.time() - self.last_activity < self.prefs["panel_seconds"])
         self.root.after(self._frame_ms(), self.tick)
@@ -943,7 +990,7 @@ class JarvisWidget:
         self.set_text(self.you_item, text=f"You: {self.you_text}" if self.you_text else "")
         self.set_text(self.jarvis_item, text=jarvis)
         _, y1, _, y2 = self.canvas.bbox(self.you_item) or (0, 0, 0, 0)
-        self.move_text(self.jarvis_item, self.px + 20, (y2 + 6) if self.you_text else self.py + 40)
+        self.move_text(self.jarvis_item, PAD, (y2 + 6) if self.you_text else RULE_Y + 12)
 
     def set_status(self, status):
         self.status = status
@@ -957,10 +1004,9 @@ class JarvisWidget:
                 pointer.tint(_hex(colour))       # his pointer takes on the orb's colour
             except Exception:
                 pass
-        if self.task:   # the task chip has the status line; keep its words, take the colour
-            self.set_text(self.status_item, fill=_hex(colour))
-        else:
-            self.set_text(self.status_item, text=label.upper(), fill=_hex(colour))
+        self.canvas.itemconfigure(self.dot, fill=_hex(colour))   # the dot takes the orb's colour
+        if not self.task:   # the task chip has the status line; keep its words
+            self.set_text(self.status_item, text=label.upper())
         if status in ACTIVE:
             self.last_activity = time.time()
 
@@ -1000,8 +1046,8 @@ class JarvisWidget:
         self.canvas.itemconfigure(self.spinner, state="normal" if spin else "hidden")
         for item in (self.bar_track, self.bar):
             self.canvas.itemconfigure(item, state="normal" if bar else "hidden")
-        for item in [self.tick_mark] + self.shadows[self.tick_mark]:
-            self.canvas.itemconfigure(item, state="normal" if mark else "hidden")
+        self.canvas.itemconfigure(self.tick_mark, state="normal" if mark else "hidden")
+        self.canvas.itemconfigure(self.dot, state="normal" if on and not task else "hidden")
 
     def _animate_chip(self):
         task = self.task
@@ -1010,13 +1056,13 @@ class JarvisWidget:
         now = time.perf_counter()
         c = self.canvas
         x0, y0, x1, y1 = c.bbox(self.status_item) or (0, 0, 0, 0)
-        cx, cy = x1 + 12, (y0 + y1) / 2   # just after the words
+        cx, cy = x0 - 10, (y0 + y1) / 2   # just before the words, where the dot is
         if task["done"]:
             age = now - task["at"]
             # the tick pops: a little bigger, then settles
             size = 10 if self.calm else round(10 + 4 * math.sin(min(1.0, age / 0.35) * math.pi))
             self.set_text(self.tick_mark, font=(SANS, size, "bold"))
-            self.move_text(self.tick_mark, cx - 5 - self.slid, cy)
+            self.move_text(self.tick_mark, cx, cy)
             if age > 1.6:
                 self.task = None
                 self._show_chip(False)
@@ -1025,14 +1071,14 @@ class JarvisWidget:
         else:
             r = 5
             c.coords(self.spinner, cx - r, cy - r, cx + r, cy + r)
-            c.itemconfigure(self.spinner, start=(-(now - task["at"]) * 360) % 360, outline=ACCENT)
+            c.itemconfigure(self.spinner, start=(-(now - task["at"]) * 360) % 360)
         if task.get("total"):
             target = min(1.0, (task.get("step") or 0) / max(1, task["total"]))
             task["shown"] += (target - task["shown"]) * (1.0 if self.calm else 0.18)   # the bar glides
-            left = self.px + 20 + self.slid
-            right = left + (PANEL_W - 64) * task["shown"]
-            y = self.py + 29
-            c.coords(self.bar_track, left, y, self.px + PANEL_W - 44 + self.slid, y)
+            left = PAD
+            right = left + (self.W - 2 * PAD) * task["shown"]
+            y = RULE_Y
+            c.coords(self.bar_track, left, y, self.W - PAD, y)
             c.coords(self.bar, left, y, max(left + 1, right), y)
 
     # ----- a ripple where he clicks during PC control -----
@@ -1119,7 +1165,7 @@ def start():
         except Exception:
             pass
     root = tk.Tk()
-    root.title("J.A.R.V.I.S.")
+    root.title("KLAUS")
     try:
         from brain import settings
         settings.apply()  # choices saved in the Settings window
@@ -1128,8 +1174,8 @@ def start():
     JarvisWidget(root)
     root.lift()
     threading.Thread(target=run_voice_loop, daemon=True).start()
-    print("[gui] Hikari is in the top-right corner of your screen. "
-          "Click him to talk, drag to move, right-click for options.")
+    print("[gui] Klaus is in the top-right corner of your screen. "
+          "Click him to talk, drag him or his text panel to move them, right-click for options.")
     root.mainloop()
 
 
@@ -1138,9 +1184,9 @@ def launch():
         # Started at login with pythonw (no console): keep everything in jarvis.log.
         sys.stdout = sys.stderr = open(config.LOG_FILE, "a", encoding="utf-8", buffering=1)
     if ui_events.already_running():
-        print("[gui] Hikari is already running (look for the orb in the corner).")
+        print("[gui] Klaus is already running (look for the orb in the corner).")
         return
-    print("[gui] starting the HIKARI widget...")
+    print("[gui] starting the KLAUS widget...")
     try:
         start()
     except Exception:

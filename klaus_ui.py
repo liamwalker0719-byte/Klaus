@@ -7,6 +7,7 @@ live stream of states on this PC only:
     http://localhost:47400/          the animated core
     http://localhost:47400/events    the state stream (Server-Sent Events)
     http://localhost:47400/state     the current state, as plain text
+    http://localhost:47400/dashboard/today|due|alert   the Rainmeter widget's text (dashboard.py)
 
 The page connects to /events and calls its own setState(), so the core pulses cyan
 while Klaus listens or speaks and the particles speed up while he thinks. Opening
@@ -81,8 +82,29 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, _state.encode())
         elif path == "/events":
             self._stream()
+        elif path.startswith("/dashboard"):
+            self._dashboard(path)
         else:
             self._send(404, b"not found")
+
+    def _dashboard(self, path):
+        """The Rainmeter widget's text (dashboard.py)."""
+        import dashboard
+        if "refresh" in self.path:
+            dashboard.refresh()
+        parts = {"/dashboard/today": dashboard.today_text, "/dashboard/due": dashboard.due_text,
+                 "/dashboard/alert": dashboard.alert_text}
+        try:
+            if path in ("/dashboard.json", "/dashboard"):
+                import json
+                body = json.dumps(dashboard.as_json(), default=str).encode()
+                self._send(200, body, "application/json")
+            elif path in parts:
+                self._send(200, parts[path]().encode("utf-8"))
+            else:
+                self._send(404, b"not found")
+        except Exception as e:   # the widget shows this instead of going blank
+            self._send(200, "Couldn't update ({})".format(type(e).__name__).encode())
 
     def _stream(self):
         self.send_response(200)

@@ -1,0 +1,49 @@
+"""klaus_ui.py: the animated core follows the voice loop's state."""
+import urllib.request
+
+import pytest
+
+import klaus_ui
+import ui_events
+
+
+@pytest.fixture
+def server():
+    srv = klaus_ui.start(port=0, open_window=False)
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    klaus_ui.stop()
+
+
+def test_states_map_to_the_page_names():
+    for voice, page in (("listening", "listening"), ("thinking", "thinking"), ("speaking", "speaking"),
+                        ("idle", "standby"), ("off", "standby")):
+        ui_events.emit("status", voice)
+        assert klaus_ui.state() == page
+
+
+def test_other_events_and_unknown_states_are_ignored():
+    ui_events.emit("status", "thinking")
+    ui_events.emit("you", "turn on my desk lights")
+    ui_events.emit("status", "dancing")
+    assert klaus_ui.state() == "thinking"
+
+
+def test_serves_the_page_and_state(server):
+    page = urllib.request.urlopen(server + "/", timeout=5).read().decode()
+    assert "KLAUS" in page and "EventSource('/events')" in page
+    ui_events.emit("status", "speaking")
+    assert urllib.request.urlopen(server + "/state", timeout=5).read() == b"speaking"
+
+
+def test_event_stream_sends_the_current_state_then_changes(server):
+    ui_events.emit("status", "listening")
+    stream = urllib.request.urlopen(server + "/events", timeout=5)
+    assert stream.readline() == b"data: listening\n"
+    stream.readline()                      # blank line ends the event
+    ui_events.emit("status", "thinking")
+    assert stream.readline() == b"data: thinking\n"
+    stream.close()
+
+
+def test_only_this_pc_can_connect(server):
+    assert klaus_ui._server.server_address[0] == "127.0.0.1"

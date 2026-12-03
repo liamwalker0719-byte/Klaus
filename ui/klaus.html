@@ -1,0 +1,161 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KLAUS · Violet core</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08060d;color:#eae2f7;font:14px Inter,Arial,sans-serif;height:100dvh;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between}header{top:5%;border-bottom:1px solid #372a42;padding-bottom:15px}strong{font-size:20px;letter-spacing:.25em}small,output{font:11px monospace;letter-spacing:.13em;color:#b8a6ca}output{display:flex;gap:9px;align-items:center}output:before{content:'';width:6px;height:6px;border-radius:50%;background:#cc93ff;box-shadow:0 0 9px #b963ff}footer{bottom:5%;gap:12px}nav{display:flex;gap:4px;padding:4px;border:1px solid #44334f;border-radius:9px;background:#100d16}button{color:#bcadc8;background:transparent;border:0;border-radius:5px;padding:9px 14px;cursor:pointer}button[aria-pressed=true]{color:#f2dfff;background:#443053}button:focus-visible{outline:2px solid #dfb5ff}@media(max-width:600px){footer{flex-direction:column-reverse}button{padding:8px}small{font-size:10px}}
+</style><canvas aria-label="Three-dimensional violet processor. Drag or use arrow keys to orbit." tabindex="0"></canvas><header><strong>KLAUS</strong><output>STANDBY</output></header><footer><small>DRAG TO ORBIT</small><nav aria-label="Preview assistant state"></nav></footer>
+<script>
+const c=document.querySelector('canvas'),ctx=c.getContext('2d'),TAU=Math.PI*2,states=['Standby','Listening','Thinking','Speaking'];
+let state=0,yaw=.24,pitch=-.15,drag=null,seed=3271;
+function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+function setState(name){const i=states.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i<0)return false;state=i;document.querySelector('output').textContent=states[i].toUpperCase();document.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));return true}
+for(const s of states){const b=document.createElement('button');b.textContent=s;b.onclick=()=>setState(s);document.querySelector('nav').append(b)}setState('Standby');window.klaus=window.jarvis={setState};
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.009;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag[1])*.009));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;
+c.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=({'ArrowLeft':-.12,'ArrowRight':.12}[e.key]||0);pitch+=({'ArrowUp':-.12,'ArrowDown':.12}[e.key]||0)}};
+const parts=[];
+function shellPoint(r,a,b){return [r*Math.cos(b)*Math.cos(a),r*Math.sin(b),r*Math.cos(b)*Math.sin(a)]}
+function part(points,type,ink,width=1,phase=0){parts.push({points,type,ink,width,phase})}
+// Swept ribs follow the curvature of the shell, leaving the center visible.
+
+// Close-set companions alternate with open windows around the middle shell.
+const ribProfiles=[
+ [0,2.65],[12,1.05],[49,1.70],[82,2.45],[94,1.10],[128,1.45],[159,2.20],
+ [188,1.45],[215,2.75],[227,1.05],[269,1.65],[299,2.35],[313,1.10],[344,1.55]
+];
+for(const [degrees,width] of ribProfiles){
+ const azimuth=degrees*Math.PI/180;
+ function ribPoint(u,offset){
+  if(u===0 || u===1)return [0,u===0?-.98:.98,0];
+  const latitude=(u-.5)*Math.PI;
+  const arch=Math.sin(Math.PI*u);
+  const sweep=.42*Math.sin(2.4*u-.7)+arch*(.26*Math.sin(azimuth+4*u)+.12*Math.cos(2*azimuth-3*u));
+  return shellPoint(.98,azimuth+sweep+offset,latitude);
+ }
+ for(let j=0;j<30;j++){
+  const u=j/30,v=(j+1)/30;
+  const taper=.40+.60*Math.sin(Math.PI*(u+v)/2);
+  part([ribPoint(u,0),ribPoint(v,0)],'rib',.55,taper*width,azimuth+u*5.4);
+  if(width>2)part([ribPoint(u,.037),ribPoint(v,.037)],'trace',.62,taper*.68,azimuth+u*5.4);
+ }
+}
+for(const segment of parts)segment.meridian=true;
+for(let j=0;j<640;j++){const a=rand()*TAU,b=Math.asin(rand()*2-1),r=.67+.22*rand();part([shellPoint(r,a,b),shellPoint(r,a+.018+rand()*.115,b)],'trace',rand(),.55,rand()*TAU);parts[parts.length-1].drift=j%3}
+// Three tilted structural bands have thickness and separately modeled luminous contacts.
+let bandIndex=0;
+for(const [rad,tilt,roll] of [[1.22,.42,-.29],[1.06,1.07,.65],[1.14,-.82,-.57]]){
+function ring(a,r,h){const x=r*Math.cos(a),y=r*Math.sin(a)*Math.sin(tilt)+h*Math.cos(tilt),z=r*Math.sin(a)*Math.cos(tilt)-h*Math.sin(tilt);return [x*Math.cos(roll)-y*Math.sin(roll),x*Math.sin(roll)+y*Math.cos(roll),z]}
+const first=parts.length;
+for(let i=0;i<144;i++){const a=i*TAU/144,b=((i+1)%144)*TAU/144;
+part([ring(a,rad,-.018),ring(b,rad,-.018),ring(b,rad,.018),ring(a,rad,.018)],'tile',.62);
+part([ring(a,rad,.018),ring(b,rad,.018)],'trace',i%9<3?.97:.46,1.15,i*.08)}
+ for(let j=first;j<parts.length;j++)parts[j].band=bandIndex;
+ bandIndex++;
+}
+function rotateBand([x,y,z],band,cs){
+ const [c,s]=cs;
+ if(band===0)return [c*x+s*z,y,-s*x+c*z];
+ if(band===1)return [x,c*y-s*z,s*y+c*z];
+ return [c*x-s*y,s*x+c*y,z];
+}
+// Each particle follows a circular orbit in one of four tilted planes.
+const orbitPlanes=[[-.35,-.23,1],[.52,.35,-1],[.81,-.39,1],[-.72,.55,-1]];
+function orbitPosition(group,angle,radius){
+ const [tilt,roll]=orbitPlanes[group];
+ const x=radius*Math.cos(angle), z=radius*Math.sin(angle), y=z*Math.sin(tilt);
+ return [x*Math.cos(roll)-y*Math.sin(roll),x*Math.sin(roll)+y*Math.cos(roll),z*Math.cos(tilt)];
+}
+// Narrow nested rings encircle the plasma seed inside the particle cloud.
+for(const [inner, [plane,radius]] of [[0,.34],[2,.40],[3,.46]].entries()){
+ for(let j=0;j<96;j++){
+  const a=TAU*j/96,b=TAU*(j+1)/96;
+  part([orbitPosition(plane,a,radius),orbitPosition(plane,b,radius)],'trace',.96,1.6,a);
+  parts[parts.length-1].inner=inner;
+ }
+}
+for(let i=0;i<225;i++){
+ const group=i%4, angle=rand()*TAU, radius=.41+.37*rand();
+ parts.push({type:'dot',group,angle,radius,points:[orbitPosition(group,angle,radius)],
+             ink:rand(),width:.62+1.2*rand(),phase:rand()*TAU});
+}
+const accents=[[168,92,239],[61,250,255],[255,149,41],[61,250,255]];
+let orbitPhase=0,orbitRate=1,lastTime=null;
+function advanceOrbits(t){
+ const dt=lastTime===null?0:Math.max(0,Math.min(.15,t-lastTime));
+ lastTime=t;
+ const target=state===2?3:1, decay=Math.exp(-5*dt);
+ orbitPhase=(orbitPhase+(target*dt+(orbitRate-target)*(1-decay)/5)*TAU/8)%TAU;
+ orbitRate=target+(orbitRate-target)*decay;
+}
+function particleTint(particle){
+ const mix=state?Math.min(1,Math.max(0,(particle.ink-.18)*1.65)):0;
+ return [216,154,255].map((base,i)=>Math.round(base+(accents[state][i]-base)*mix)).join(',');
+}
+// Both envelopes are periodic over eight seconds so exported clips loop cleanly.
+function statePulse(t){
+ if(state===1)return (1-Math.cos(TAU*t/4))/2;
+ if(state===3){
+  const syllable=(1-Math.cos(TAU*t*1.5))/2;
+  return syllable**1.4*(.74+.26*Math.cos(TAU*t/2));
+ }
+ return 0;
+}
+function render(t){
+advanceOrbits(t);
+const w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}ctx.setTransform(d,0,0,d,0,0);
+const X=w*.5,Y=h*.50,pulse=statePulse(t),R=Math.min(w*.34,h*.337),theta=TAU*t/8,A=yaw+.044*Math.sin(theta),B=pitch;
+function proj(v){const [x,y,z]=v,xx=x*Math.cos(A)+z*Math.sin(A),zz=z*Math.cos(A)-x*Math.sin(A),yy=y*Math.cos(B)-zz*Math.sin(B),depth=y*Math.sin(B)+zz*Math.cos(B),k=3.8/(3.8-depth);return [X+R*xx*k,Y+R*yy*k,depth]}
+ctx.fillStyle='#08060d';ctx.fillRect(0,0,w,h);
+function glow(rad,stops){const g=ctx.createRadialGradient(X,Y,0,X,Y,rad);for(const [s,color] of stops)g.addColorStop(s,color);ctx.fillStyle=g;ctx.fillRect(X-rad,Y-rad,rad*2,rad*2)}
+glow(R*1.8,[[0,'#251131'],[.63,'#150c20'],[1,'#08060d']]);
+const beat=[.5+.5*Math.sin(theta),.5+.5*Math.sin(2*theta),.5+.5*Math.cos(4*theta),.5+.32*Math.sin(8*theta)+.18*Math.sin(13*theta)][state];
+const innerRotations=[16,-10,8].map(period=>[Math.cos(TAU*t/period),Math.sin(TAU*t/period)]);
+const meridianAngle=TAU*t/20;
+const meridianRotation=[Math.cos(meridianAngle),Math.sin(meridianAngle)];
+const rotations=[24,-12,8].map(p=>p/.9).map(period=>[Math.cos(TAU*t/period),Math.sin(TAU*t/period)]);
+const driftRotations=[1,-1,2].map(speed=>[Math.cos(orbitPhase*speed),Math.sin(orbitPhase*speed)]);
+const scene=parts.map(s=>{if(s.type==='dot'){
+ const speed=orbitPlanes[s.group][2], angle=s.angle+orbitPhase*speed;
+ const head=proj(orbitPosition(s.group,angle,s.radius));
+ const tail=proj(orbitPosition(s.group,angle-.065*speed*Math.sqrt(orbitRate),s.radius));
+ return {...s,pts:[head,tail],z:head[2]};
+}if(s.drift!==undefined){
+ const pts=s.points.map(p=>proj(rotateBand(p,s.drift,driftRotations[s.drift])));
+ return {...s,pts,z:(pts[0][2]+pts[1][2])/2};
+}
+const pts=s.inner!==undefined?s.points.map(p=>proj(rotateBand(p,(s.inner+1)%3,innerRotations[s.inner]))):s.meridian?s.points.map(p=>proj(rotateBand(p,0,meridianRotation))):s.band===undefined?s.points.map(proj):s.points.map(p=>proj(rotateBand(p,s.band,rotations[s.band])));return {...s,pts,z:pts.reduce((a,v)=>a+v[2],0)/pts.length}});scene.push({type:'heart',z:0});scene.sort((a,b)=>a.z-b.z);
+for(const s of scene){if(s.type==='heart'){
+glow(1.55*R*(.63+.07*beat+.24*pulse),[[0,'#f5d8ff'],[.10,'#db8bff'],[.2,'#ae42f1'],[.42,'#67268ec9'],[1,'#5d188300']]);continue}
+const front=Math.max(.10,Math.min(1,(s.z+1)/2)),shine=.52+.48*Math.cos(s.phase-theta*(state===2?3:1)),p=s.pts;
+if(s.type==='dot'){
+ const brightness=(.35+.60*front)*(.8+.2*shine);
+ const tint=particleTint(s);
+ ctx.strokeStyle='rgba('+tint+','+brightness*.68+')';ctx.lineWidth=s.width*R/230;
+ ctx.beginPath();ctx.moveTo(p[1][0],p[1][1]);ctx.lineTo(p[0][0],p[0][1]);ctx.stroke();
+ ctx.fillStyle='rgba('+tint+','+brightness+')';ctx.beginPath();
+ ctx.arc(p[0][0],p[0][1],s.width*R/220,0,TAU);ctx.fill();continue}
+ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let j=1;j<p.length;j++)ctx.lineTo(p[j][0],p[j][1]);
+if(s.drift!==undefined){ctx.strokeStyle='rgba('+particleTint(s)+','+(.22+.49*front)+')';ctx.lineWidth=s.width*R/165;ctx.stroke()}
+else if(s.type==='tile'){ctx.closePath();const v=8+front*(10+24*s.ink);ctx.fillStyle='rgb('+v*1.3+','+v*.65+','+v*1.9+')';ctx.fill();ctx.strokeStyle='rgba(189,121,242,'+(.09+.38*front)+')';ctx.lineWidth=.65*R/180;ctx.stroke()}
+else if(s.type==='rib' || (s.band!==undefined && s.ink>.9)){
+ const wave=Math.max(0,Math.cos(s.phase-theta*[1,2,5,4][state]))**3;
+ const intensity=state?(s.band!==undefined?.72+.28*wave:Math.min(1,1.35*wave)*(.96+.04*beat)):0;
+ const accent=accents[state];
+ const alpha=.24+.70*front;
+ ctx.lineCap='round';
+ ctx.strokeStyle='rgba('+accents[0].map((v,i)=>Math.round(v+(accent[i]-v)*intensity)).join(',')+','+alpha+')';
+ ctx.lineWidth=s.width*R/165;ctx.stroke();
+ if(intensity>.18){ctx.strokeStyle='rgba('+accent.join(',')+','+(.17*intensity*front)+')';ctx.lineWidth=s.width*R/53;ctx.stroke()}
+ ctx.lineCap='butt';
+}
+else{ctx.strokeStyle='hsla('+(263+23*s.ink)+',100%,'+(50+34*s.ink)+'%,'+(.12+front*(.36+.48*shine))+')';ctx.lineWidth=s.width*R/165;ctx.stroke()}}
+}
+window.renderCore=render;function animate(t){render(t/1000);requestAnimationFrame(animate)}if(!location.search.includes('capture'))requestAnimationFrame(animate);else render(0);
+</script><script>
+// KLAUS link: when this page is served by klaus_ui.py, follow the voice loop's state live.
+// Opened as a plain file it stays a preview, with the state buttons.
+if(location.protocol.startsWith('http')){
+ const hint=document.querySelector('small'),nav=document.querySelector('nav');
+ const events=new EventSource('/events');
+ events.onopen=()=>{hint.textContent='LINKED TO KLAUS · DRAG TO ORBIT';nav.style.display='none'};
+ events.onmessage=e=>window.klaus.setState(e.data);
+ events.onerror=()=>{hint.textContent='KLAUS OFFLINE · RECONNECTING';nav.style.display=''};
+}
+</script></html>

@@ -210,16 +210,13 @@ HABIT_RECAP_DAY = "sunday"
 BRIEFING_FROM_HOUR = 4                   # a hello before this hour counts as the night before
 BRIEFING_HEADLINES = 3
 NEWS_REGION = ("en-CA", "CA", "CA:en")   # Google News language, country, edition
-HOME_CITY = "Courtice, Ontario"          # "Place, Region/Country"; used when you ask for the weather without a city
-HOME_COORDS = (43.91, -78.79)            # lat, lon of HOME_CITY; skips the lookup (None to look it up)
+HOME_CITY = "Pickering, Ontario"         # "Place, Region/Country"; used when you ask for the weather without a city
+HOME_COORDS = (43.84, -79.09)            # lat, lon of HOME_CITY; skips the lookup (None to look it up)
 TEMPERATURE_UNIT = "celsius"             # or "fahrenheit"
 # Private iCal links of your calendars (read-only), space-separated. webcal:// links work too.
 # Set CALENDAR_ICS_URLS in .env to override. iCloud: Calendar app > share calendar > Public Calendar.
 # Google Calendar: Settings > your calendar > Integrate calendar > Secret address in iCal format.
-CALENDAR_ICS_URLS = os.getenv(
-    "CALENDAR_ICS_URLS",
-    "webcal://p176-caldav.icloud.com/published/2/MTcxOTk5NzcwMDgxNzE5OaZmraEpYkLTlOLxNgWQzDEesl3gCEFrjfHZ6SWrN8Rf",
-).split()
+CALENDAR_ICS_URLS = os.getenv("CALENDAR_ICS_URLS", "").split()  # KLAUS: put your Google secret iCal address in .env
 # Adding events to iCloud needs a sign-in with an app-specific password
 # (appleid.apple.com > Sign-In and Security > App-Specific Passwords). Put in .env:
 # ICLOUD_USERNAME=you@icloud.com and ICLOUD_APP_PASSWORD=xxxx-xxxx-xxxx-xxxx

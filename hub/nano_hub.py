@@ -956,7 +956,7 @@ def transcribe(samples, keys):
 
 
 # Calling him by name: "Hikari" / "Klaus" (and "Jarvis") said on its own, like on the PC.
-_EN = (r"(?:klaus|claus|klause|jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
+_EN = (r"(?:klaus|claus|klause|clause|claws|klaws|klous|klouse|clouse|klaas|klauss|jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
        r"ykorri|hikorri|akari|icari|ikaru|hikali|hi carly|hey carly|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo)\s+)?(" + _EN + r")$")
 
@@ -1089,7 +1089,7 @@ class NameSpotter:
     someone calling "Hikari", or a quick command with his name ("good morning, Hikari").
     feed() returns its audio when it ends."""
     PAUSE = 5        # chunks of quiet (0.4 s) before and after
-    MIN, MAX = 3, 50  # 0.24 s to 4 s of speech
+    MIN, MAX = 3, 100  # 0.24 s to 8 s of speech ("Klaus, set my alarm for 7:30 on weekdays and lights off")
 
     def __init__(self):
         self.speech, self.quiet, self.after, self.too_long = [], self.PAUSE, 0, False

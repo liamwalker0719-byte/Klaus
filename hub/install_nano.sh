@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Klaus room hub on a Raspberry Pi (Raspberry Pi OS 64-bit) or a Jetson Nano (Ubuntu 18.04).
+# Klaus room hub on a Raspberry Pi (Raspberry Pi OS 64-bit, Bookworm or Trixie) or a Jetson Nano (Ubuntu 18.04).
 # One command on the Pi:
 #   wget -qO- https://raw.githubusercontent.com/liamwalker0719-byte/Klaus/main/hub/install_nano.sh | bash
 # Run it again any time to update.
@@ -33,10 +33,16 @@ echo "== 3/5 Python packages (a few minutes)"
 mkdir -p "$HOME/.jarvis-hub"
 [ -x "$VENV/bin/python" ] || $PY -m venv $SYSPKGS "$VENV"
 "$VENV/bin/python" -m pip install -q --upgrade pip
-"$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
+# Old pins for the Nano's Python 3.8; newer Pythons (Raspberry Pi OS Bookworm 3.11, Trixie 3.13)
+# take current versions, since the old ones have no builds for them.
+if "$VENV/bin/python" -c 'import sys; exit(sys.version_info < (3, 11))'; then
+  NEW=1; "$VENV/bin/pip" install -q --prefer-binary numpy requests tqdm onnxruntime scipy scikit-learn
+else
+  NEW=""; "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
+fi
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
-"$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"
+"$VENV/bin/pip" install -q --prefer-binary $([ -n "$NEW" ] && echo Pillow || echo "Pillow<11") smbus2 || echo "   (OLED screen packages didn't install)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
 mkdir -p "$HOME/.jarvis-hub/bin"
@@ -49,8 +55,12 @@ else
 fi
 # Small local Whisper so it can still hear you with no internet (optional).
 if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
-  "$VENV/bin/pip" install --prefer-binary "av==12.3.0" "tokenizers==0.20.3" "ctranslate2==4.5.0" \
-    "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -5 || true
+  if [ -n "$NEW" ]; then
+    "$VENV/bin/pip" install --prefer-binary av tokenizers ctranslate2 "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -5 || true
+  else
+    "$VENV/bin/pip" install --prefer-binary "av==12.3.0" "tokenizers==0.20.3" "ctranslate2==4.5.0" \
+      "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -5 || true
+  fi
 fi
 "$VENV/bin/python" -c "import faster_whisper; from faster_whisper import WhisperModel; WhisperModel('tiny.en', device='cpu', compute_type='int8')" \
   && echo "   local speech-to-text OK" || echo "   (local speech-to-text didn't install: paste the lines above to Claude)"

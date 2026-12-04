@@ -55,6 +55,7 @@ def _orig(attr, default=None):
     return default if v is None else v
 ORB_SIZES = {"small": 96, "medium": 128, "large": 168}
 CORNERS = ("top-right", "top-left", "bottom-right", "bottom-left")
+ORB_STYLES = ("violet core", "classic")   # the core of ui/klaus.html, or the older particle orb
 COLOURS = {"orb_color": "#9400d3", "listening_color": "#b44dff", "thinking_color": "#ff3df0",
            "speaking_color": "#e0b0ff", "text_color": "#efe2ff"}   # theme.py's violet + gold look
 # Earlier default looks (silver/green/blue, then amber): a saved copy of one of
@@ -89,6 +90,7 @@ def app_defaults() -> dict:
         "panel_key": "ctrl+alt+h",     # shortcut: show/hide the whole text panel
         **COLOURS,
         "orb_size": "medium",
+        "orb_style": "violet core",
         "corner": "top-right",
         "position": None,              # [right edge, top] after dragging; None = the corner
         "panel_position": None,        # [left, top] of the text panel after dragging; None = by the orb
@@ -137,6 +139,8 @@ def _clean(key, value, default):
         return v if len(v) == 7 and v[0] == "#" and all(c in "0123456789abcdef" for c in v[1:]) else default
     if key == "orb_size":
         return value if value in ORB_SIZES else default
+    if key == "orb_style":
+        return value if value in ORB_STYLES else default
     if key == "corner":
         return value if value in CORNERS else default
     if key in ("type_key", "panel_key"):

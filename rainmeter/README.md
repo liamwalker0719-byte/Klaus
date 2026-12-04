@@ -5,6 +5,11 @@ class today or tomorrow is cancelled. Klaus does the reading (`dashboard.py`); t
 what he serves at `http://localhost:47400/dashboard/...`, every 5 minutes. Click **KLAUS** on
 the widget to refresh now.
 
+It looks like the violet core page: the same dark background, thin violet border and colours, and
+a small violet core beside KLAUS that follows what he's doing (violet standing by, cyan listening,
+orange thinking, cyan speaking), read from `http://localhost:47400/state` every second. The core
+pictures are in `Klaus\@Resources` (made by `core_orb.py`).
+
 ## 1. Connect your calendars (in `E:\Klaus\.env`)
 
 - **Google Calendar (your classes):** Google Calendar on the web > Settings (gear) > click your

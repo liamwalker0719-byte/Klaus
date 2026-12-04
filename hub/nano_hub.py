@@ -9,7 +9,8 @@
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
-  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails).
+  4. Speaks the reply: Fish Audio when the PC has a Fish key; otherwise the PC's offline voice
+     (Kokoro, e.g. "daniel" with the Jarvis effect, made right here); espeak-ng if neither works.
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
 and these environment variables (all optional):
@@ -24,6 +25,7 @@ import io
 import hmac
 import json
 import os
+import queue
 import random
 import re
 import socket
@@ -1119,13 +1121,39 @@ class NameSpotter:
         return word
 
 
+# The PC's offline voice, made on the Pi: Kokoro (kokoro-onnx, MIT) with the same voice and
+# effect as config.py's OFFLINE_VOICE and VOICE_FX. The small model (~90 MB): the Pi 4 is slow.
+KOKORO_DIR = os.path.join(HUB_DIR, "voices")
+KOKORO_FILES = ("kokoro-v1.0.int8.onnx", "voices-v1.0.bin")
+
+
+def local_voice():
+    """The PC's offline voice: (Kokoro voice id, speed boost, effect(audio, rate)), or None."""
+    try:
+        import config
+        from audio import voice_fx
+        voice = config.OFFLINE_VOICES.get(config.OFFLINE_VOICE, config.OFFLINE_VOICE)
+    except Exception as e:
+        log("no PC voice settings ({}: {})".format(type(e).__name__, e))
+        return None
+    if "-" in voice or "_" not in voice:   # a Piper voice ("en_GB-alan-medium"): not made here
+        return None
+    return voice, voice_fx.speed_boost(), voice_fx.apply
+
+
+def split_sentences(text):
+    parts = re.split(r"(?<=[.!?;])\s+", (text or "").strip())
+    return [p for p in parts if p.strip()]
+
+
 class Voice:
     def __init__(self, device, keys=None):
         self.device = device
         self._own_key, self.voice, self.model = fish_settings()
         self._keys = keys   # the keys the PC shared when they paired (the Fish key lives in its .env now)
         self.fish_failed_at = 0
-        self.replies, self.last_reply = {}, None
+        self.replies, self.last_reply = {}, None   # text: (pcm, rate)
+        self._kokoro, self._kokoro_tried, self._kokoro_lock = None, False, threading.Lock()
 
     @property
     def key(self):
@@ -1152,12 +1180,89 @@ class Voice:
             except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
                 log("Fish Audio failed:", e)
             self.fish_failed_at = time.time() + getattr(self, "fish_backoff", 300)
+        if self._say_kokoro(text):
+            return
         try:
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=60).stdout
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
+
+    def kokoro(self):
+        """(model, voice, speed, effect) for the PC's offline voice, or None (not installed: espeak)."""
+        if not hasattr(self, "_kokoro_lock"):   # made without __init__ (tests)
+            self._kokoro, self._kokoro_tried, self._kokoro_lock = None, False, threading.Lock()
+        with self._kokoro_lock:
+            if not self._kokoro_tried:
+                self._kokoro_tried = True
+                settings = local_voice()
+                model, voices = (os.path.join(KOKORO_DIR, f) for f in KOKORO_FILES)
+                if settings and os.path.exists(model) and os.path.exists(voices):
+                    try:
+                        from kokoro_onnx import Kokoro
+                        self._kokoro = (Kokoro(model, voices),) + settings
+                        log("voice: Kokoro {} (the PC's offline voice)".format(settings[0]))
+                    except Exception as e:
+                        log("Kokoro voice didn't load ({}: {}); using espeak".format(type(e).__name__, e))
+                elif settings:
+                    log("Kokoro voice not installed (re-run install_nano.sh); using espeak")
+            return self._kokoro
+
+    def kokoro_pcm(self, text):
+        """(int16 pcm bytes, rate) in the PC's offline voice, or None."""
+        k = self.kokoro()
+        if k is None:
+            return None
+        model, voice, speed, effect = k
+        samples, rate = model.create(text, voice=voice, speed=min(2.0, speed),
+                                     lang="en-gb" if voice.startswith("b") else "en-us")
+        audio = (np.clip(np.asarray(samples, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
+        audio, rate = effect(audio, rate)
+        return audio.tobytes(), rate
+
+    def _say_kokoro(self, text):
+        """Speak sentence by sentence: the next one is made while this one plays (the Pi needs the head start)."""
+        if self.kokoro() is None:
+            return False
+        sentences = split_sentences(text)
+        made = queue.Queue(maxsize=2)
+
+        def make():
+            try:
+                for sentence in sentences:
+                    made.put(self.kokoro_pcm(sentence))
+            except Exception as e:
+                log("Kokoro failed ({}: {})".format(type(e).__name__, e))
+            made.put(None)
+
+        threading.Thread(target=make, daemon=True, name="kokoro").start()
+        player, started = None, time.time()
+        try:
+            while True:
+                got = made.get(timeout=120)
+                if got is None:
+                    break
+                pcm, rate = got
+                if player is None:
+                    log("Kokoro: first sentence ready in {:.1f}s".format(time.time() - started))
+                    player = subprocess.Popen(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(rate),
+                                               "-c", "1", "-t", "raw"], stdin=subprocess.PIPE)
+                player.stdin.write(pcm)
+                player.stdin.flush()
+        except (queue.Empty, OSError, subprocess.SubprocessError) as e:
+            log("Kokoro playback failed:", e)
+        finally:
+            if player is not None:
+                try:
+                    player.stdin.close()
+                except OSError:
+                    pass
+                try:
+                    player.wait(timeout=300)
+                except subprocess.SubprocessError:
+                    player.kill()
+        return player is not None
 
     def _fish_stream(self, text):
         """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
@@ -1213,20 +1318,32 @@ class Voice:
         """Make "Yes, sir?" and friends once in the Hikari voice and keep them on disk."""
         folder = os.path.join(HUB_DIR, "wake_replies")
         os.makedirs(folder, exist_ok=True)
+        fish = bool(self.key)
+        local = None if fish else self.kokoro()
+        if local is not None:
+            voice_name = "kokoro-" + local[1]
+        else:
+            voice_name = self.voice   # Fish (the name is kept as it was, so made replies stay)
         for text in WAKE_REPLIES:
-            path = os.path.join(folder, hashlib.sha1("{}|{}".format(self.voice, text).encode()).hexdigest()[:16] + ".pcm")
-            if not os.path.exists(path) and self.key:
+            path = os.path.join(folder, hashlib.sha1("{}|{}".format(voice_name, text).encode()).hexdigest()[:16] + ".pcm")
+            rate = 44100
+            if local is not None:
+                path, rate = path[:-4] + ".24k.pcm", 24000
+            if not os.path.exists(path) and (fish or local is not None):
                 try:
-                    pcm = self._fish_pcm(text)
+                    if fish:
+                        pcm = self._fish_pcm(text)
+                    else:
+                        pcm, rate = self.kokoro_pcm(text)   # Kokoro makes 24 kHz; the effect keeps it
                     if pcm:
                         with open(path + ".tmp", "wb") as f:
                             f.write(pcm)
                         os.replace(path + ".tmp", path)
-                except requests.RequestException as e:
+                except Exception as e:
                     log("wake reply not made ({})".format(e))
             if os.path.exists(path):
                 with open(path, "rb") as f:
-                    self.replies[text] = f.read()
+                    self.replies[text] = (f.read(), rate)
         log("{} wake replies ready".format(len(self.replies)))
 
     def reply(self):
@@ -1235,7 +1352,7 @@ class Voice:
         self.last_reply = text
         try:
             if text in self.replies:
-                self._play(self.replies[text], 44100)
+                self._play(*self.replies[text])
                 return
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=10).stdout

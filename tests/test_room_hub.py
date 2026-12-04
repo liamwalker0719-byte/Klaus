@@ -631,3 +631,16 @@ def test_a_long_command_after_his_name_is_heard():
         assert spot.feed(loud, True) is None
     got = [spot.feed(quiet, False) for _ in range(6)]
     assert any(g is not None for g in got)
+
+
+def test_hub_speaks_with_the_pcs_offline_voice(tmp_path, monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(config, "OFFLINE_VOICE", "alan")                # a Piper voice isn't made on the Pi
+    assert nano.local_voice() is None
+    monkeypatch.setattr(config, "OFFLINE_VOICE", "daniel")
+    voice, _, effect = nano.local_voice()
+    assert voice == config.OFFLINE_VOICES[config.OFFLINE_VOICE]       # "daniel" -> bm_daniel
+    assert nano.split_sentences("Yes, sir. It's 12 degrees! Coat? ") == ["Yes, sir.", "It's 12 degrees!", "Coat?"]
+    monkeypatch.setattr(nano, "KOKORO_DIR", str(tmp_path))             # not installed: espeak, no crash
+    v = nano.Voice("default", lambda: {})
+    assert v.kokoro() is None and v._say_kokoro("Hello.") is False

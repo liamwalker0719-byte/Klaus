@@ -53,6 +53,18 @@ if wget -qO "$HOME/.jarvis-hub/bin/yt-dlp.new" "https://github.com/yt-dlp/yt-dlp
 else
   rm -f "$HOME/.jarvis-hub/bin/yt-dlp.new"; "$VENV/bin/pip" install -q --upgrade yt-dlp || echo "   (yt-dlp didn't install: music won't work)"
 fi
+# The PC's offline voice (Kokoro "daniel" with the Jarvis effect), made on the Pi when the PC
+# has no Fish Audio key: kokoro-onnx plus its small model (~115 MB). espeak-ng if this fails.
+if [ -n "$NEW" ]; then
+  KDIR="$HOME/.jarvis-hub/voices"; KURL=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+  mkdir -p "$KDIR"
+  "$VENV/bin/pip" install -q --prefer-binary kokoro-onnx || echo "   (Kokoro voice didn't install: robotic voice)"
+  for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
+    [ -s "$KDIR/$f" ] || { wget -q -O "$KDIR/$f.part" "$KURL/$f" && mv "$KDIR/$f.part" "$KDIR/$f"; } \
+      || { rm -f "$KDIR/$f.part"; echo "   ($f didn't download: robotic voice until it does)"; }
+  done
+  [ -s "$KDIR/voices-v1.0.bin" ] && echo "   Klaus voice (Kokoro) OK"
+fi
 # Small local Whisper so it can still hear you with no internet (optional).
 if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
   if [ -n "$NEW" ]; then

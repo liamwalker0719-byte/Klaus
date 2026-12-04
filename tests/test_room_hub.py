@@ -572,3 +572,33 @@ def test_hub_adds_icloud_event(monkeypatch):
     assert "SUMMARY:Study: Calc\\, quiz" in put["ics"]
     with pytest.raises(LookupError):
         nano.icloud_add({}, datetime(2026, 12, 4), 60, "x")
+
+
+def test_hub_gets_the_voice_key_from_the_pc(monkeypatch):
+    assert "FISH_API_KEY" in room_hub.FREE_KEYS
+    nano = _nano()
+    monkeypatch.delenv("FISH_API_KEY", raising=False)
+    monkeypatch.setattr(nano, "fish_settings", lambda: (None, "voice-id", "s2.1-pro-free"))
+    shared = {}
+    voice = nano.Voice("default", lambda: shared)
+    assert voice.key is None                      # not paired yet: espeak
+    shared["FISH_API_KEY"] = "from-the-pc"
+    assert voice.key == "from-the-pc"             # paired: his real voice
+
+
+def test_speech_level_fits_a_quiet_mic():
+    nano = _nano()
+    assert nano.learn_floor(2000) == nano.FLOOR_MAX   # loud speakerphone: the old bar
+    assert nano.learn_floor(300) == 90                # cheap mic: a lower bar
+    assert nano.learn_floor(50) == nano.FLOOR_MIN     # never so low that hiss counts
+
+
+def test_hey_jarvis_fits_the_level_and_saves_it(monkeypatch):
+    nano = _nano()
+    saved = []
+    monkeypatch.setattr(nano, "save_state", saved.append)
+    monkeypatch.delenv("HUB_SPEECH_LEVEL", raising=False)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.state, hub.noise = {}, 20.0
+    hub.fit_floor(300)
+    assert nano.SPEECH_FLOOR == 90 and hub.state["speech_floor"] == 90 and saved

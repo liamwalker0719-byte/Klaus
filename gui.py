@@ -491,7 +491,7 @@ class JarvisWidget:
             ow.attributes("-transparentcolor", KEY)
         oc = self.orb_canvas = tk.Canvas(ow, width=S, height=S, bg=KEY, highlightthickness=0)
         oc.pack()
-        self.orb = Orb(oc, S / 2, S / 2, S * 0.28)
+        self.orb = self._make_orb(oc, S)
         self.orb.colours = self.colours
         oc.bind("<ButtonPress-1>", self._press)
         oc.bind("<B1-Motion>", self._move)
@@ -500,6 +500,17 @@ class JarvisWidget:
             w.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
             w.bind("<Button-2>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))  # macOS right-click
         self.hit = self._hit_area() if IS_WINDOWS else None
+
+    def _make_orb(self, canvas, S):
+        """The violet core of ui/klaus.html (Settings > Orb look), else the classic particle orb.
+        The core needs Pillow; without it the classic orb shows."""
+        if self.prefs.get("orb_style", "violet core") == "violet core":
+            try:
+                import core_orb
+                return core_orb.CoreOrb(canvas, S / 2, S / 2, S * 0.28)
+            except Exception as e:
+                print(f"[gui] the violet core can't be drawn here ({type(e).__name__}: {e}); using the classic orb")
+        return Orb(canvas, S / 2, S / 2, S * 0.28)
 
     def _field_edge(self, colour):
         try:
@@ -529,7 +540,7 @@ class JarvisWidget:
             import ctypes
             self.hit.update_idletasks()
             hwnd = ctypes.windll.user32.GetParent(self.hit.winfo_id()) or self.hit.winfo_id()
-            r = int(S * 0.34)
+            r = int(S * getattr(self.orb, "HIT", 0.34))   # the core's whole disc catches clicks
             c = S // 2
             region = ctypes.windll.gdi32.CreateEllipticRgn(c - r, c - r, c + r, c + r)
             ctypes.windll.user32.SetWindowRgn(hwnd, region, True)   # Windows owns the region now

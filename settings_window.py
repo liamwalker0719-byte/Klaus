@@ -157,6 +157,8 @@ class SettingsWindow:
         self._row(card, "Hide text after", self._slider("panel_seconds", 2, 30), note="seconds of quiet")
         self._row(card, "Type shortcut", self._text_entry("type_key"), note="e.g. ctrl+alt+j: type to him from any app")
         self._row(card, "Text shortcut", self._text_entry("panel_key"), note="e.g. ctrl+alt+h: show or hide the text")
+        self._row(card, "Orb look", self._combo("orb_style", settings.ORB_STYLES),
+                  note="violet core: like the KLAUS page; classic: the colours below")
         self._row(card, "Orb size", self._combo("orb_size", settings.ORB_SIZES))
         corners = ("keep where I put it",) + settings.CORNERS
         self.values["corner_choice"] = "keep where I put it" if self.values.get("position") else self.values["corner"]

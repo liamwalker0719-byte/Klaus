@@ -682,3 +682,61 @@ def test_pc_makes_the_hubs_voice(tmp_path, monkeypatch):
         assert played == [24000, "pi"]
     finally:
         server.shutdown()
+
+
+def test_wake_on_lan_packet_and_learning_the_mac(tmp_path):
+    nano = _nano()
+    packet = nano.magic_packet("AA-BB-CC-DD-EE-01")
+    assert packet[:6] == b"\xff" * 6 and packet[6:] == bytes.fromhex("aabbccddee01") * 16 and len(packet) == 102
+    with pytest.raises(ValueError):
+        nano.magic_packet("nonsense")
+    arp = tmp_path / "arp"
+    arp.write_text("IP address       HW type     Flags       HW address            Mask     Device\n"
+                   "10.0.0.1         0x1         0x2         11:22:33:44:55:66     *        wlan0\n"
+                   "10.0.0.119       0x1         0x2         AA:BB:CC:DD:EE:01     *        wlan0\n")
+    assert nano.arp_mac("10.0.0.119", str(arp)) == "aa:bb:cc:dd:ee:01"
+    assert nano.arp_mac("10.0.0.50", str(arp)) is None
+
+
+@pytest.mark.parametrize("said", ["turn on my PC", "turn my computer on", "wake up the PC", "boot up my desktop",
+                                  "Klaus, switch on the computer"])
+def test_turn_on_my_pc(said):
+    assert _nano().WAKE_PC_ASK.search(said)
+
+
+def test_not_turn_on_my_pc():
+    assert not _nano().WAKE_PC_ASK.search("turn on the lights")
+
+
+def test_pc_off_so_the_hub_wakes_it_then_asks_it(monkeypatch):
+    nano = _nano()
+    sent, said = [], []
+    monkeypatch.setattr(nano, "send_wake", lambda mac, addr=None: sent.append(mac))
+    monkeypatch.setattr(nano.time, "sleep", lambda s: None)
+    monkeypatch.setattr(nano, "save_state", lambda s: None)
+    pc = nano.PC({"pc_mac": "aa:bb:cc:dd:ee:01"})
+    checks = iter([False, False, True])
+    monkeypatch.setattr(pc, "check", lambda: next(checks))
+    monkeypatch.setattr(pc, "up", lambda: False)
+    monkeypatch.setattr(pc, "ask", lambda text: "From the PC: " + text)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc, hub.via_pc = pc, False
+    hub.voice = type("V", (), {"say": lambda self, t: said.append(t)})()
+    assert hub._remote("explain transistors") == "From the PC: explain transistors"
+    assert sent == ["aa:bb:cc:dd:ee:01"] and said == ["Waking your PC, sir. One moment."] and hub.via_pc
+
+
+def test_pc_doesnt_wake_so_the_free_brain_answers(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "send_wake", lambda mac, addr=None: None)
+    monkeypatch.setattr(nano.time, "sleep", lambda s: None)
+    monkeypatch.setattr(nano, "online", lambda: True)
+    pc = nano.PC({"pc_mac": "aa:bb:cc:dd:ee:01"})
+    monkeypatch.setattr(pc, "check", lambda: False)
+    monkeypatch.setattr(pc, "up", lambda: False)
+    monkeypatch.setattr(pc, "wake", lambda said=None, **k: False)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc, hub.via_pc = pc, False
+    hub.voice = type("V", (), {"say": lambda self, t: None})()
+    hub.brain = type("B", (), {"think": lambda self, t: "Free brain answer."})()
+    assert hub._remote("explain transistors") == "Free brain answer."

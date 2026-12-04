@@ -96,6 +96,50 @@ JUDGE_PROMPT = ("You decide if a sentence heard in his room was said TO Klaus, h
                 "someone else (a person in the room, a phone call, the TV). Klaus just said: \"{last}\". "
                 "Answer with one word: yes or no.")
 THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|opus|sonnet|haiku))\b", re.I)
+# Wake-on-LAN: the Pi stays on, the PC sleeps; anything the Pi can't do itself wakes the PC.
+WAKE_PC_ASK = re.compile(r"\b(?:turn|switch|power|boot) (?:on|up) (?:my |the )?(?:pc|computer|desktop)\b|"
+                         r"\b(?:turn|switch|power|boot) (?:my |the )?(?:pc|computer|desktop) (?:on|up)\b|"
+                         r"\bwake (?:up )?(?:my |the )?(?:pc|computer|desktop)(?: up)?\b", re.I)
+WAKE_WAIT = 120   # seconds to wait for Klaus on the PC to answer after the wake packet
+
+
+def magic_packet(mac):
+    """The Wake-on-LAN packet for a MAC like aa:bb:cc:dd:ee:ff (6 x FF, then the MAC 16 times)."""
+    raw = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", mac or ""))
+    if len(raw) != 6:
+        raise ValueError("not a MAC address: {!r}".format(mac))
+    return b"\xff" * 6 + raw * 16
+
+
+def send_wake(mac, addr=None):
+    """Send the magic packet to the whole home network (and the PC's /24 broadcast)."""
+    packet = magic_packet(mac)
+    targets = ["255.255.255.255"]
+    if addr and re.match(r"^\d+\.\d+\.\d+\.\d+$", addr):
+        targets.append(addr.rsplit(".", 1)[0] + ".255")
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for target in targets:
+            for port in (9, 7):
+                s.sendto(packet, (target, port))
+    finally:
+        s.close()
+
+
+def arp_mac(addr, path="/proc/net/arp"):
+    """The MAC the Pi last saw at this IP (the PC, while it's on), or None."""
+    try:
+        with open(path) as f:
+            for line in f.read().splitlines()[1:]:
+                cols = line.split()
+                if len(cols) >= 4 and cols[0] == addr and cols[3] != "00:00:00:00:00:00":
+                    return cols[3].lower()
+    except OSError:
+        pass
+    return None
+
+
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
 
@@ -209,6 +253,7 @@ class PC:
         now = time.time()
         if ok:
             self.misses, self.seen_at = 0, now
+            self.learn_mac()
         else:
             self.misses = getattr(self, "misses", 0) + 1
         self.is_up = ok or (getattr(self, "is_up", False) and self.misses < 2)
@@ -287,6 +332,48 @@ class PC:
             return (r.json().get("entries") or []) if r.ok else []
         except (requests.RequestException, ValueError):
             return []
+
+    def mac(self):
+        return os.getenv("HUB_PC_MAC") or env_keys().get("HUB_PC_MAC") or self.state.get("pc_mac")
+
+    def learn_mac(self):
+        """Note the PC's MAC while it's on, for waking it later."""
+        addr, state = getattr(self, "addr", None), getattr(self, "state", None)
+        mac = addr and arp_mac(addr)
+        if mac and state is not None and mac != state.get("pc_mac"):
+            self.state["pc_mac"] = mac
+            save_state(self.state)
+            log("PC's network card is {} (for waking it)".format(mac))
+
+    def wake(self, wait=None, step=3.0, said=None):
+        """Wake the PC and wait for Klaus there to answer. True once he does."""
+        mac = self.mac()
+        if not mac:
+            log("can't wake the PC: its MAC isn't known yet (it's learnt while the PC is on, or set HUB_PC_MAC)")
+            return False
+        try:
+            send_wake(mac, self.addr)
+        except (OSError, ValueError) as e:
+            log("wake packet failed:", e)
+            return False
+        log("woke the PC ({}); waiting for it".format(mac))
+        if said:
+            said()
+        start = last = time.time()
+        end = start + (WAKE_WAIT if wait is None else wait)
+        while time.time() < end:
+            time.sleep(step)
+            if self.check():
+                log("PC is up after {:.0f}s".format(time.time() - start))
+                return True
+            if time.time() - last > 20:   # in case a packet was missed: send it again now and then
+                last = time.time()
+                try:
+                    send_wake(mac, self.addr)
+                except (OSError, ValueError):
+                    pass
+        log("the PC didn't answer within {:.0f}s".format(time.time() - start))
+        return False
 
     def speak(self, text):
         """(pcm, rate) in his voice, made by the PC (fast) while it's on; None if it's off or can't."""
@@ -1540,6 +1627,14 @@ class Hub:
             return calendar.suggest()
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             return self.report()
+        if WAKE_PC_ASK.search(text or ""):
+            if self.pc.up():
+                return "Your PC is already on, sir."
+            if not self.pc.mac():
+                return ("I don't know your PC's network card yet, sir. Turn it on once while I'm running "
+                        "and I'll remember it.")
+            return ("Your PC is up, sir." if self.pc.wake(said=lambda: self.voice.say("Turning on your PC, sir."))
+                    else "I sent the wake signal, but your PC hasn't answered yet, sir.")
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
         if whole:  # "play rock and roll" is one song, not two commands
             return whole
@@ -1570,7 +1665,10 @@ class Hub:
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
 
     def _remote(self, text):
-        if self.pc.up():
+        up = self.pc.up()
+        if not up and getattr(self.pc, "mac", lambda: None)():   # the PC does the thinking: wake it
+            up = self.pc.wake(said=lambda: self.voice.say("Waking your PC, sir. One moment."))
+        if up:
             reply = self.pc.ask(text)
             if reply is not None:
                 self.via_pc = True

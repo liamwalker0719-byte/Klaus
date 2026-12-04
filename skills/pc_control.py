@@ -6,6 +6,10 @@ Apps are only opened from the APPS list in config.py or the Start menu (its shor
 Microsoft Store apps it lists), so Klaus can't be talked into running arbitrary commands.
 Closing asks the app's windows to close, as clicking X does (it can still ask to save first);
 a website ("close YouTube") closes the browser tab it's showing in.
+Opening something already running brings its window to the front instead of starting a second
+copy, and after a launch Klaus checks a window really appeared, saying so if none did. (Both
+ideas from FatihMakes' Mark-LVII assistant, github.com/FatihMakes/Mark-LVII, CC BY-NC 4.0;
+written fresh here, no code copied.)
 """
 import difflib
 import glob
@@ -15,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 import config
@@ -150,6 +155,7 @@ def open_app(a):
     if target is None and key and quick_actions.browser_path(key):
         target = quick_actions.browser_path(key)
     from skills.quick_actions import SITES, open_website
+    label = name   # what the app is called in the Start menu, when that's what matched
     if target is None and IS_WINDOWS:
         shortcuts = _start_menu_shortcuts()
         found = shortcuts.get(name)
@@ -160,11 +166,25 @@ def open_app(a):
                 both = {**store, **shortcuts}
                 best = _find(name, list(both))
                 found = both[best] if best else None
+                label = best or name
         target = found
     if target is None:
         if name in SITES:  # "youtube" is a website, not an installed app
+            if IS_WINDOWS and _raise_tab(name):
+                return f"{name.capitalize()} was already open; I brought it to the front."
             return open_website({"site": name})
         return f"I don't know an app called {name} on this PC. Add it to APPS in config.py."
+    before = None
+    if IS_WINDOWS:
+        try:
+            windows = _windows()
+            running = _app_windows(name, windows) or (_app_windows(label, windows) if label != name else [])
+            for w in running:   # already open: bring it forward rather than start a second copy
+                if _raise(w["hwnd"]):
+                    return f"{name.capitalize()} was already open; I brought it to the front."
+            before = {w["hwnd"] for w in windows}
+        except Exception as e:
+            print(f"[apps] couldn't look at the open windows: {e}")
     try:
         if IS_WINDOWS:
             os.startfile(target)
@@ -173,7 +193,33 @@ def open_app(a):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
         return f"Couldn't open {name}: {e}"
+    if before is not None:
+        threading.Thread(target=_check_opened, args=(name, label, before), daemon=True,
+                         name="check-opened").start()
     return f"Opened {name}."
+
+
+OPEN_WAIT = 20   # seconds an app gets to show a window before Klaus says he can't see it
+
+
+def _check_opened(name, label, before, wait=OPEN_WAIT, step=0.5):
+    """After a launch: watch for the app's window. Silence if it shows (it's on his screen);
+    a short spoken note if nothing has after OPEN_WAIT seconds, instead of a "done" that wasn't."""
+    words = [w for w in re.findall(r"[a-z0-9]+", f"{name} {label}") if len(w) > 2]
+    end = time.time() + wait
+    while time.time() < end:
+        time.sleep(step)
+        try:
+            new = [w for w in _windows() if w["hwnd"] not in before]
+        except Exception:
+            return
+        if _app_windows(name, new) or _app_windows(label, new) or \
+                any(any(word in w["title"].lower() for word in words) for w in new):
+            return
+    from skills import timers
+    print(f"[apps] no window for {name} after {wait}s")
+    timers.announce(f"Sir, I don't see {name} on screen yet. It may still be loading, "
+                    "or it isn't installed under that name.")
 
 
 # ---------- closing apps ----------
@@ -266,6 +312,31 @@ def _app_windows(name, windows):
     return hits
 
 
+def _raise(hwnd) -> bool:
+    """Bring a window to the front (restored if minimised). True if it got there."""
+    import ctypes
+    from skills import whiteboard
+    user32 = ctypes.windll.user32
+    whiteboard._raise(user32, hwnd, pin=False)
+    time.sleep(0.1)
+    return user32.GetForegroundWindow() == hwnd
+
+
+def _site_windows(site, windows):
+    """Browser windows whose showing tab is the site."""
+    word = _compact(site)
+    return [w for w in windows if w["exe"] in BROWSER_EXES and word in _compact(_TITLE_TAIL.sub("", w["title"]))]
+
+
+def _raise_tab(site) -> bool:
+    """ "Open YouTube" with YouTube already the tab showing in a browser window: bring that forward."""
+    try:
+        return any(_raise(w["hwnd"]) for w in _site_windows(site, _windows()))
+    except Exception as e:
+        print(f"[apps] couldn't look at the open windows: {e}")
+        return False
+
+
 def _ask_to_close(hwnd):
     import ctypes
     ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)   # WM_CLOSE: as if he clicked X
@@ -283,16 +354,9 @@ def _press_keys(*vks):
 def _close_tab(site, windows):
     """Close the browser tab showing the site (Ctrl+W in its window). Only the tab each browser
     window is showing has its title on the window, so a site in a tab behind can't be found."""
-    import ctypes
-    from skills import whiteboard
-    user32 = ctypes.windll.user32
-    word = _compact(site)
-    tabs = [w for w in windows if w["exe"] in BROWSER_EXES and word in _compact(_TITLE_TAIL.sub("", w["title"]))]
     closed = 0
-    for w in tabs:
-        whiteboard._raise(user32, w["hwnd"], pin=False)
-        time.sleep(0.15)
-        if user32.GetForegroundWindow() != w["hwnd"]:
+    for w in _site_windows(site, windows):
+        if not _raise(w["hwnd"]):
             continue   # never send Ctrl+W to whatever else has the keyboard
         _press_keys(0x11, 0x57)   # Ctrl+W
         closed += 1

@@ -38,7 +38,7 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
   (the owner allowed this on 2026-12-03) and says what it merged. Don't merge if a test fails that the
   change broke.
 - Run the tests (`python -m pytest -q tests`) before opening a PR and say what failed.
-- The Pi runs Python 3.11, so Pi/hub code doesn't need to stay Python 3.8 compatible.
+- The Pi runs Raspberry Pi OS Trixie (Debian 13, Python 3.13), so Pi/hub code doesn't need to stay Python 3.8 compatible.
 - Never push to the upstream repo (yadgv/Jarvis). Pulling ideas or fixes from it is fine.
 - The owner is an electrical engineering student. When a task involves engineering or math theory
   (kinematics, control systems, circuit calculations), go step by step and let him work out each step

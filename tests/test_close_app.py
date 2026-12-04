@@ -110,3 +110,28 @@ def test_close_by_voice(said, name):
 def test_not_a_close_app(said):
     found = offline._command(offline._clean(said))
     assert not found or found[0] != "close_app"
+
+
+def test_sounds_alike_names(monkeypatch):
+    names = ["bambu studio", "spotify", "discord", "microsoft word", "steam"]
+    assert pc_control._find("bamboo studio", names) == "bambu studio"     # how speech-to-text spells it
+    assert pc_control._find("bambu", names) == "bambu studio"
+    assert pc_control._find("spot a fly", names) is None                  # not every sound-alike
+    assert pc_control._find("stream", names) == "steam"
+
+
+def test_knows_app(monkeypatch):
+    monkeypatch.setattr(pc_control, "IS_WINDOWS", True)
+    monkeypatch.setattr(pc_control, "_start_menu_shortcuts", lambda: {"bambu studio": r"C:\b.lnk"})
+    monkeypatch.setattr(pc_control, "_start_apps", lambda: {"spotify": "shell:AppsFolder\\s"})
+    assert pc_control.knows_app("Bamboo Studio") and pc_control.knows_app("the spotify app")
+    assert pc_control.knows_app("youtube") and pc_control.knows_app("brave")
+    assert not pc_control.knows_app("the door") and not pc_control.knows_app("")
+
+
+@pytest.mark.parametrize("said, name", [
+    ("pull up bambu studio", "bambu studio"), ("bring up spotify", "spotify"), ("fire up steam", "steam"),
+    ("open up bamboo studio", "bamboo studio"),
+])
+def test_more_ways_to_say_open(said, name):
+    assert offline._command(offline._clean(said)) == ("open_app", {"name": name})

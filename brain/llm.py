@@ -673,6 +673,18 @@ def _media_ambiguous(request, args) -> bool:
     return False
 
 
+def _named_app(found) -> bool:
+    """ "Open Bambu Studio" / "close Spotify" mid-conversation names a real app on this PC:
+    clearly for him, so it runs straight away (the model sometimes answered without opening it)."""
+    name, args = found
+    if name not in ("open_app", "close_app"):
+        return False
+    try:
+        return skills.pc_control.knows_app(args.get("name", ""))
+    except Exception:
+        return False
+
+
 def _no_model_turn(request, followup, said, tools_used):
     """Answers with no model when it can (a generator; returns True if it did):
     1. a simple command understood here (brain/offline.py: timers, alarms, reminders, the time
@@ -681,7 +693,9 @@ def _no_model_turn(request, followup, said, tools_used):
     found = offline._command(offline._clean(request)) if getattr(config, "QUICK_COMMANDS", True) else None
     if found and found[0] == "media" and _media_ambiguous(request, found[1]):
         found = None
-    if found and not (followup and found[0] in _QUICK_NOT_OVERHEARD):
+    if found and followup and found[0] in _QUICK_NOT_OVERHEARD and not _named_app(found):
+        found = None   # mid-conversation without his name: could be overheard, so the model decides
+    if found:
         name, args = found
         if name == "say":
             reply = args

@@ -85,6 +85,19 @@ def test_overheard_open_still_goes_to_the_model(llm, monkeypatch):
     assert ran == []
 
 
+def test_open_a_real_app_mid_conversation_runs_straight_away(llm, monkeypatch):
+    """ "Open Bambu Studio" after a reply, without his name: it's a real app on this PC, so it
+    opens now (the model sometimes answered without opening it)."""
+    ran = []
+    monkeypatch.setattr(llm.skills, "run", lambda name, args: ran.append((name, args)) or "Opened bambu studio.")
+    monkeypatch.setattr(llm.skills.pc_control, "knows_app", lambda name: name == "bambu studio")
+    sent = fake_openrouter(monkeypatch, text_chunks("[ignore]"))
+    assert list(llm.think_stream("open bambu studio", followup=True)) == ["Opened bambu studio."]
+    assert ran == [("open_app", {"name": "bambu studio"})] and not sent
+    list(llm.think_stream("open the door", followup=True))   # not an app: still the model's call
+    assert len(ran) == 1
+
+
 def test_quick_commands_can_be_turned_off(llm, monkeypatch):
     monkeypatch.setattr(config, "QUICK_COMMANDS", False)
     sent = fake_openrouter(monkeypatch, text_chunks("Turning it up, sir."))

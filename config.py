@@ -376,6 +376,7 @@ STT_WORDS = [
     "Klaus", "breadboard", "Arduino", "resistor", "capacitor", "multimeter", "oscilloscope", "soldering",
     "thermodynamics", "photosynthesis", "mitochondria", "calculus", "derivative", "integral", "vector",
     "Canvas", "whiteboard", "Courtice", "Apple Music", "Python", "VS Code", "GitHub",
+    "Bambu Studio", "Bambu", "Rainmeter", "Govee", "Spotify", "Discord", "YouTube",
 ]
 WHISPER_DEVICE = "cpu"                   # "cuda" if you have an NVIDIA GPU
 WHISPER_COMPUTE = "int8"

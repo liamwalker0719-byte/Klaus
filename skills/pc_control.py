@@ -92,17 +92,45 @@ def _app_name(name):
     return re.sub(r"\s+(?:app|application|program|window|windows)$", "", name)
 
 
+def _sounds(text):
+    """Roughly how it sounds: the vowels inside words and doubled letters dropped, so what
+    speech-to-text spells "bamboo studio" sounds the same as "Bambu Studio"."""
+    t = re.sub(r"[^a-z ]", "", text.lower())
+    t = re.sub(r"\B[aeiouy]+", "", t)
+    return " ".join(re.sub(r"(.)\1+", r"\1", t).split())
+
+
 def _find(name, names):
     """The best of names for what he said: the same, then one containing it ("word" ->
-    "microsoft word"), then a close spelling ("spottify" -> "spotify"). None if nothing fits."""
+    "microsoft word"), then one that sounds the same ("bamboo studio" -> "bambu studio"),
+    then a close spelling ("spottify" -> "spotify"). None if nothing fits."""
     names = [n for n in names if "uninstall" not in n]
     if name in names:
         return name
     hits = sorted((n for n in names if re.search(rf"\b{re.escape(name)}\b", n)), key=len)
     if hits:
         return hits[0]
+    sound = _sounds(name)
+    if len(sound.replace(" ", "")) >= 3:
+        hits = sorted((n for n in names if re.search(rf"(?:^| ){re.escape(sound)}(?: |$)", _sounds(n))), key=len)
+        if hits:
+            return hits[0]
     close = difflib.get_close_matches(name, names, n=1, cutoff=0.82)
     return close[0] if close else None
+
+
+def knows_app(name) -> bool:
+    """An app (or a website) this PC has by that name: used to trust "open X" said
+    mid-conversation without his name, which could otherwise be overheard talk."""
+    from skills import quick_actions
+    name = _app_name(name or "")
+    if not name:
+        return False
+    if name in {_norm(k) for k in config.APPS} or quick_actions.browser_key(name) or name in quick_actions.SITES:
+        return True
+    if not IS_WINDOWS:
+        return False
+    return _find(name, list({**_start_apps(), **_start_menu_shortcuts()})) is not None
 
 
 def open_app(a):

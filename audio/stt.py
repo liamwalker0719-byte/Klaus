@@ -2,11 +2,44 @@
 import threading
 import time
 
+import sys
+import types
+
 import numpy as np
-from faster_whisper import WhisperModel
 
 import config
 import startup
+
+
+def _without_blocked_pyav():
+    """faster-whisper imports PyAV (av) only to read audio files; Klaus hands it the
+    microphone's samples directly. If PyAV can't load (on Windows, Smart App Control:
+    "An Application Control policy has blocked this file"), put an empty stand-in in
+    its place so speech still works. Only reading audio files (Telegram voice notes)
+    is off then, with a clear error saying why."""
+    try:
+        import av  # noqa: F401
+        return None
+    except ModuleNotFoundError as e:
+        if e.name == "av":   # not installed at all: nothing to stand in for
+            return None
+        reason = str(e)
+    except ImportError as e:   # installed, but its DLL wouldn't load
+        reason = str(e)
+
+    def missing(name):
+        raise ImportError(f"PyAV couldn't load, so audio files can't be read: {reason}")
+
+    stand_in = types.ModuleType("av")
+    stand_in.__getattr__ = missing
+    sys.modules["av"] = stand_in
+    print(f"[stt] PyAV couldn't load ({reason}).\n"
+          "      Speech still works; only reading audio files (Telegram voice notes) is off.")
+    return reason
+
+
+PYAV_BLOCKED = _without_blocked_pyav()
+from faster_whisper import WhisperModel  # noqa: E402  (after the PyAV check)
 
 
 def _load_one(name):

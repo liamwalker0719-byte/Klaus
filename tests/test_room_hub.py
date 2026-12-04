@@ -740,3 +740,15 @@ def test_pc_doesnt_wake_so_the_free_brain_answers(monkeypatch):
     hub.voice = type("V", (), {"say": lambda self, t: None})()
     hub.brain = type("B", (), {"think": lambda self, t: "Free brain answer."})()
     assert hub._remote("explain transistors") == "Free brain answer."
+
+
+def test_wake_replies_come_from_the_pc_when_its_on(tmp_path, monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "HUB_DIR", str(tmp_path))
+    pc = type("PC", (), {"is_up": True, "speak": lambda self, t: (b"\x01\x00" * 10, 24000)})()
+    v = nano.Voice("default", lambda: {}, pc)
+    v.key = None
+    monkeypatch.setattr(v, "kokoro", lambda: (None, "bm_daniel", 1.0, None))
+    monkeypatch.setattr(v, "kokoro_pcm", lambda t: pytest.fail("the Pi made it while the PC was on"))
+    v.prepare_replies()
+    assert v.replies and all(r == (b"\x01\x00" * 10, 24000) for r in v.replies.values())

@@ -1241,6 +1241,21 @@ def local_voice():
     return voice, voice_fx.speed_boost(), voice_fx.apply
 
 
+KOKORO_THREADS = 2   # of the Pi's 4 cores: the other two keep listening for the wake word
+
+
+def load_kokoro(model, voices):
+    from kokoro_onnx import Kokoro
+    try:
+        import onnxruntime as rt
+        opts = rt.SessionOptions()
+        opts.intra_op_num_threads, opts.inter_op_num_threads = KOKORO_THREADS, 1
+        session = rt.InferenceSession(model, sess_options=opts, providers=["CPUExecutionProvider"])
+        return Kokoro.from_session(session, voices)
+    except (ImportError, AttributeError, TypeError):
+        return Kokoro(model, voices)
+
+
 def split_sentences(text):
     parts = re.split(r"(?<=[.!?;])\s+", (text or "").strip())
     return [p for p in parts if p.strip()]
@@ -1313,8 +1328,7 @@ class Voice:
                 model, voices = (os.path.join(KOKORO_DIR, f) for f in KOKORO_FILES)
                 if settings and os.path.exists(model) and os.path.exists(voices):
                     try:
-                        from kokoro_onnx import Kokoro
-                        self._kokoro = (Kokoro(model, voices),) + settings
+                        self._kokoro = (load_kokoro(model, voices),) + settings
                         log("voice: Kokoro {} (the PC's offline voice)".format(settings[0]))
                     except Exception as e:
                         log("Kokoro voice didn't load ({}: {}); using espeak".format(type(e).__name__, e))
@@ -1432,6 +1446,13 @@ class Voice:
         folder = os.path.join(HUB_DIR, "wake_replies")
         os.makedirs(folder, exist_ok=True)
         fish = bool(self.key)
+        pc = getattr(self, "pc", None)
+        if not fish and pc is not None:   # give the PC a moment to be found: it makes them in no time
+            for _ in range(30):
+                if getattr(pc, "is_up", False):
+                    break
+                time.sleep(1)
+        from_pc = not fish and pc is not None and getattr(pc, "is_up", False)
         local = None if fish else self.kokoro()
         if local is not None:
             voice_name = "kokoro-" + local[1]
@@ -1447,7 +1468,8 @@ class Voice:
                     if fish:
                         pcm = self._fish_pcm(text)
                     else:
-                        pcm, rate = self.kokoro_pcm(text)   # Kokoro makes 24 kHz; the effect keeps it
+                        got = (from_pc and pc.speak(text)) or self.kokoro_pcm(text)
+                        pcm, rate = got   # Kokoro makes 24 kHz on both; the effect keeps it
                     if pcm:
                         with open(path + ".tmp", "wb") as f:
                             f.write(pcm)

@@ -448,7 +448,13 @@ def handle(text, key=None):
 
 if __name__ == "__main__":
     # python govee.py  -> lists the lights Klaus can reach, and says why not if there are none
+    try:
+        import config  # noqa: F401  (reads .env, so GOVEE_API_KEY and GOVEE_NAMES count here too)
+    except Exception as e:
+        print("(couldn't read .env: {})".format(e))
     key = os.getenv("GOVEE_API_KEY", "")
+    if key:
+        print("Using the Govee cloud key from .env.")
     lights = devices(key, refresh=True)
     if lights:
         print("Klaus can reach {} light(s):".format(len(lights)))

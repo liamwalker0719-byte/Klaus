@@ -270,7 +270,9 @@ SKILLS = [
         "description": ("Open a website in the browser, optionally straight to a search: site 'youtube' + search "
                         "'lo-fi music', site 'amazon' + search 'usb c cable', site 'maps' + search 'coffee near "
                         "me', or any address like 'bbc.co.uk'. 'Pull it up on Brave': browser='brave'. 'Play X on YouTube': site 'youtube', search 'X', play=true. Use this instead of use_computer whenever the "
-                        f"task is just opening a page or searching. Known sites: {', '.join(SITES)}."),
+                        f"task is just opening a page or searching. Use it every time he asks, even if it was opened "
+                        "earlier: you can't see what's open, so never say it's already open. "
+                        f"Known sites: {', '.join(SITES)}."),
         "parameters": {"type": "object", "properties": {
             "site": {"type": "string"}, "search": {"type": "string"},
             "browser": {"type": ["string", "null"], "description": "ONLY if he named a browser; otherwise leave it out"},

@@ -213,8 +213,8 @@ def test_name_spotter_finds_a_word_said_alone():
     got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 8 + [(quiet, False)] * 6]
     words = [w for w in got if w is not None]
     assert len(words) == 1 and len(words[0]) >= 8 * 1280
-    sp = nano.NameSpotter()  # a long sentence (over 4 s) isn't a name
-    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 75 + [(quiet, False)] * 6]
+    sp = nano.NameSpotter()  # a long sentence (over 8 s) isn't a name
+    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 110 + [(quiet, False)] * 6]
     assert all(w is None for w in got)
 
 
@@ -602,3 +602,32 @@ def test_hey_jarvis_fits_the_level_and_saves_it(monkeypatch):
     hub.state, hub.noise = {}, 20.0
     hub.fit_floor(300)
     assert nano.SPEECH_FLOOR == 90 and hub.state["speech_floor"] == 90 and saved
+
+
+@pytest.mark.parametrize("heard, command", [
+    ("Hey Klaus.", ""), ("Hi Klaus!", ""), ("Klaus?", ""), ("Hey, Claus.", ""), ("Hey Clause", ""),
+    ("hi claws", ""), ("Hey Klaas", ""),
+    ("Klaus, what's the weather?", "what's the weather"), ("Hi Klaus, turn off the lights.", "turn off the lights"),
+    ("Hey Klaws, lights on", "lights on"), ("Clause, lights off", "lights off"),
+    ("Hey Klaus what time is it", "what time is it"),
+])
+def test_klaus_with_or_without_a_command(heard, command):
+    assert _nano().name_then_request(heard) == command
+
+
+@pytest.mark.parametrize("heard", ["close the blinds", "class starts at nine", "hey there"])
+def test_not_his_name(heard):
+    nano = _nano()
+    assert nano.name_then_request(heard) is None and not nano.is_name(heard)
+
+
+def test_a_long_command_after_his_name_is_heard():
+    nano = _nano()
+    import numpy as np
+    spot, loud, quiet = nano.NameSpotter(), np.ones(1280, dtype=np.int16), np.zeros(1280, dtype=np.int16)
+    for _ in range(6):
+        spot.feed(quiet, False)
+    for _ in range(75):   # 6 s of talking
+        assert spot.feed(loud, True) is None
+    got = [spot.feed(quiet, False) for _ in range(6)]
+    assert any(g is not None for g in got)

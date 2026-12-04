@@ -731,7 +731,7 @@ NEEDS_INTERNET = {"get_weather", "get_news", "web_search", "whats_the_buzz", "ge
 # What the chip next to the orb says while a tool runs. Quick lookups
 # (time, timers, memory) show nothing: a chip that flashes is just noise.
 TASK_LABELS = {
-    "open_app": "Opening {name}", "open_website": "Opening {url}", "open_file": "Opening the file", "open_folder": "Opening {folder}",
+    "open_app": "Opening {name}", "close_app": "Closing {name}", "open_website": "Opening {url}", "open_file": "Opening the file", "open_folder": "Opening {folder}",
     "use_computer": "Working on the screen", "look_at_screen": "Looking at the screen", "read_screen": "Reading the screen", "explain_screen": "Explaining the screen",
     "web_search": "Searching the web", "get_weather": "Checking the weather", "get_news": "Getting the news",
     "check_email": "Checking email", "get_calendar_events": "Checking the calendar",

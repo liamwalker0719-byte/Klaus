@@ -24,7 +24,7 @@ OFFLINE_TOOLS = (
     "set_reminder", "list_reminders", "cancel_reminder",
     "add_habit", "habit_check_in", "habit_status", "weekly_recap", "add_goal", "goal_progress", "remove_habit",
     "remember", "forget", "list_jobs", "cancel_job",
-    "open_app", "set_volume", "media", "lock_screen", "open_settings", "dark_mode",
+    "open_app", "close_app", "set_volume", "media", "lock_screen", "open_settings", "dark_mode",
     "open_folder", "set_brightness", "app_controls", "start_with_windows",
     "change_setting", "get_settings", "try_offline_voice", "whiteboard_step", "arduino", "shut_down",
     "save_macro", "run_macro", "list_macros", "delete_macro",
@@ -232,6 +232,13 @@ def _command(t: str, macros: bool = True):
     if m and not re.search(r"\.(?:com|org|net|ca)\b|\bwebsite\b|\bsite\b|\bfolder\b|\bsettings\b|"
                            r"\btimer\b|\bfile\b|\band\b|\bthen\b|\bplay\b", m.group(1)):   # "open youtube and play X": a request
         return "open_app", {"name": m.group(1).strip()}
+    m = re.fullmatch(r"(?:close|quit|exit|exit out of|kill|shut)(?: out of| down)? (?:the |my )?"
+                     r"([a-z0-9][a-z0-9 .+'-]{0,40}?)(?: app| application| program| window| tab)?(?: for me| now| please)?", t)
+    if m and not re.fullmatch(r"(?:it|that|this|them|everything|all|all of (?:it|them)|the (?:computer|pc)|"
+                              r"(?:the |my )?(?:computer|pc|laptop)|down|yourself|conversation|chat|out|up|"
+                              r"(?:my |your )?eyes)", m.group(1)) \
+            and not re.search(r"\b(?:and|then|timer|alarm|reminder|file|folder|door|blinds?|lights?)\b", m.group(1)):
+        return "close_app", {"name": m.group(1).strip()}
     return None
 
 

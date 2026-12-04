@@ -2,10 +2,14 @@
 
 Windows uses the system's virtual media/volume keys (no extra packages).
 On Linux (e.g. the Raspberry Pi) it uses amixer and playerctl when they're installed.
-Apps are only opened from the APPS list in config.py or the Start menu's shortcuts,
-so Hikari can't be talked into running arbitrary commands.
+Apps are only opened from the APPS list in config.py or the Start menu (its shortcuts, and the
+Microsoft Store apps it lists), so Klaus can't be talked into running arbitrary commands.
+Closing asks the app's windows to close, as clicking X does (it can still ask to save first);
+a website ("close YouTube") closes the browser tab it's showing in.
 """
+import difflib
 import glob
+import json
 import os
 import re
 import shutil
@@ -49,12 +53,60 @@ def _start_menu_shortcuts():
     return found
 
 
+_START_APPS = {"at": 0.0, "apps": {}}
+START_APPS_SECONDS = 600   # look again after 10 minutes (he may have installed something)
+
+
+def _start_apps():
+    """Every app in the Start menu, Microsoft Store apps included (Spotify, WhatsApp, Netflix,
+    Calculator...), which have no shortcut file: {name: "shell:AppsFolder\\<id>"}."""
+    if not IS_WINDOWS:
+        return {}
+    if time.time() - _START_APPS["at"] < START_APPS_SECONDS:
+        return _START_APPS["apps"]
+    apps = {}
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                              "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress"],
+                             capture_output=True, text=True, timeout=15,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        rows = json.loads(out or "[]")
+        for row in rows if isinstance(rows, list) else [rows]:
+            if row.get("Name") and row.get("AppID"):
+                apps.setdefault(row["Name"].lower(), "shell:AppsFolder\\" + row["AppID"])
+    except Exception as e:
+        print(f"[apps] couldn't list the Start menu's apps: {e}")
+    _START_APPS.update(at=time.time(), apps=apps)
+    return apps
+
+
 def _norm(name):
     return " ".join(name.lower().replace("-", " ").split())
 
 
+def _app_name(name):
+    """ "the Spotify app for me" -> "spotify"."""
+    name = _norm(name)
+    name = re.sub(r"^(?:the|my|your)\s+", "", name)
+    name = re.sub(r"\s+(?:for me|please|now|real quick)$", "", name)
+    return re.sub(r"\s+(?:app|application|program|window|windows)$", "", name)
+
+
+def _find(name, names):
+    """The best of names for what he said: the same, then one containing it ("word" ->
+    "microsoft word"), then a close spelling ("spottify" -> "spotify"). None if nothing fits."""
+    names = [n for n in names if "uninstall" not in n]
+    if name in names:
+        return name
+    hits = sorted((n for n in names if re.search(rf"\b{re.escape(name)}\b", n)), key=len)
+    if hits:
+        return hits[0]
+    close = difflib.get_close_matches(name, names, n=1, cutoff=0.82)
+    return close[0] if close else None
+
+
 def open_app(a):
-    name = _norm(a.get("name", ""))
+    name = _app_name(a.get("name", ""))
     if not name:
         return "No app name given."
     if re.fullmatch(r"(?:the |your |my )?(?:jarvis'?s? |microsoft |ms )?(?:white ?board|drawing board|board)(?: app)?", name):
@@ -69,18 +121,22 @@ def open_app(a):
     key = quick_actions.browser_key(name)
     if target is None and key and quick_actions.browser_path(key):
         target = quick_actions.browser_path(key)
+    from skills.quick_actions import SITES, open_website
     if target is None and IS_WINDOWS:
         shortcuts = _start_menu_shortcuts()
-        target = shortcuts.get(name)
-        if target is None:  # "spotify" matches "Spotify", "word" matches "Microsoft Word"...
-            hits = sorted((k for k in shortcuts if name in k and "uninstall" not in k), key=len)
-            target = shortcuts[hits[0]] if hits else None
+        found = shortcuts.get(name)
+        if found is None:   # the Store apps too, then near matches in either list
+            store = _start_apps()
+            found = store.get(name)
+            if found is None and name not in SITES:   # "youtube" is a website unless an app is called exactly that
+                both = {**store, **shortcuts}
+                best = _find(name, list(both))
+                found = both[best] if best else None
+        target = found
     if target is None:
-        site = re.sub(r"\s+(?:for me|please|now)$", "", name)
-        from skills.quick_actions import SITES, open_website
-        if site in SITES:  # "youtube" is a website, not an installed app
-            return open_website({"site": site})
-        return f"I don't know an app called {name}. Add it to APPS in config.py."
+        if name in SITES:  # "youtube" is a website, not an installed app
+            return open_website({"site": name})
+        return f"I don't know an app called {name} on this PC. Add it to APPS in config.py."
     try:
         if IS_WINDOWS:
             os.startfile(target)
@@ -90,6 +146,161 @@ def open_app(a):
     except OSError as e:
         return f"Couldn't open {name}: {e}"
     return f"Opened {name}."
+
+
+# ---------- closing apps ----------
+BROWSER_EXES = {"chrome", "msedge", "brave", "firefox", "opera", "opera_gx", "vivaldi", "arc"}
+# What he calls an app -> its program's name, where they differ.
+EXE_NAMES = {"word": "winword", "microsoft word": "winword", "powerpoint": "powerpnt", "excel": "excel",
+             "outlook": "outlook", "vs code": "code", "vscode": "code", "visual studio code": "code",
+             "edge": "msedge", "microsoft edge": "msedge", "chrome": "chrome", "google chrome": "chrome",
+             "teams": "ms-teams", "file explorer": "explorer", "files": "explorer", "explorer": "explorer",
+             "task manager": "taskmgr", "paint": "mspaint", "obs": "obs64", "cmd": "cmd",
+             "command prompt": "cmd", "terminal": "windowsterminal", "powershell": "powershell",
+             "bambu": "bambu studio", "bambu studio": "bambu studio", "apple music": "applemusic",
+             "music": "applemusic"}
+NEVER_CLOSE = {"python", "pythonw", "dwm", "csrss", "winlogon", "searchhost", "startmenuexperiencehost",
+               "shellexperiencehost", "textinputhost", "lockapp", "systemsettingsbroker"}
+_TITLE_TAIL = re.compile(r"\s+[-–—|]\s+(?:google chrome|microsoft​? edge|brave|mozilla firefox|"
+                         r"opera|vivaldi|arc)$", re.I)
+
+
+def _windows():
+    """The open windows you can see on the taskbar: [{"hwnd", "pid", "exe", "title", "class"}]."""
+    import ctypes
+    from ctypes import wintypes
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    found = []
+    exes = {}
+
+    def exe_of(pid):
+        if pid not in exes:
+            name = ""
+            h = kernel32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+            if h:
+                buf, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+                if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                    name = os.path.splitext(os.path.basename(buf.value))[0].lower()
+                kernel32.CloseHandle(h)
+            exes[pid] = name
+        return exes[pid]
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _):
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):   # hidden, or owned by another window
+            return True
+        if user32.GetWindowLongW(hwnd, -20) & 0x80:   # WS_EX_TOOLWINDOW: not on the taskbar
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if not length:
+            return True
+        title = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, title, length + 1)
+        cls = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls, 256)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        found.append({"hwnd": hwnd, "pid": pid.value, "exe": exe_of(pid.value), "title": title.value,
+                      "class": cls.value})
+        return True
+
+    user32.EnumWindows(each, 0)
+    return found
+
+
+def _compact(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _app_windows(name, windows):
+    """The windows of the app he named (never a browser's, unless he named the browser)."""
+    from skills import quick_actions
+    want = {_compact(name), _compact(EXE_NAMES.get(name, name))}
+    key = quick_actions.browser_key(name)
+    if key:
+        want.add(_compact(EXE_NAMES.get(key, key)))
+    target = {_norm(k): v for k, v in config.APPS.items()}.get(name)
+    if isinstance(target, str) and target.lower().endswith(".exe"):
+        want.add(_compact(os.path.splitext(os.path.basename(target))[0]))
+    hits = []
+    for w in windows:
+        exe = w["exe"]
+        if exe in NEVER_CLOSE or w["pid"] == os.getpid():
+            continue
+        if exe == "explorer" and w["class"] != "CabinetWClass":   # the taskbar and desktop are Explorer too
+            continue
+        title = _TITLE_TAIL.sub("", w["title"]).lower()
+        tail = _compact(re.split(r"\s+[-–—|]\s+", title)[-1])
+        if exe in BROWSER_EXES and not key:
+            continue   # a website in a browser is a tab: see _close_tab
+        if _compact(exe) in want or tail in want or (exe == "applicationframehost" and _compact(title) in want):
+            hits.append(w)
+    return hits
+
+
+def _ask_to_close(hwnd):
+    import ctypes
+    ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)   # WM_CLOSE: as if he clicked X
+
+
+def _press_keys(*vks):
+    import ctypes
+    user32 = ctypes.windll.user32
+    for vk in vks:
+        user32.keybd_event(vk, 0, 0, 0)
+    for vk in reversed(vks):
+        user32.keybd_event(vk, 0, 2, 0)
+
+
+def _close_tab(site, windows):
+    """Close the browser tab showing the site (Ctrl+W in its window). Only the tab each browser
+    window is showing has its title on the window, so a site in a tab behind can't be found."""
+    import ctypes
+    from skills import whiteboard
+    user32 = ctypes.windll.user32
+    word = _compact(site)
+    tabs = [w for w in windows if w["exe"] in BROWSER_EXES and word in _compact(_TITLE_TAIL.sub("", w["title"]))]
+    closed = 0
+    for w in tabs:
+        whiteboard._raise(user32, w["hwnd"], pin=False)
+        time.sleep(0.15)
+        if user32.GetForegroundWindow() != w["hwnd"]:
+            continue   # never send Ctrl+W to whatever else has the keyboard
+        _press_keys(0x11, 0x57)   # Ctrl+W
+        closed += 1
+    return closed
+
+
+def close_app(a):
+    name = _app_name(a.get("name", ""))
+    if not name:
+        return "Which app should I close?"
+    if re.fullmatch(r"(?:jarvis'?s? |klaus'?s? )?(?:white ?board|drawing board|board)", name):
+        from skills import whiteboard
+        return whiteboard.whiteboard_step({"action": "close"})
+    if not IS_WINDOWS:
+        return "I can only close apps on Windows."
+    if re.fullmatch(r"(?:klaus|jarvis|hikari|yourself|you)", name):
+        return "To turn me off, say \"shut down\"."
+    windows = _windows()
+    hits = _app_windows(name, windows)
+    if hits:
+        for w in hits:
+            _ask_to_close(w["hwnd"])
+        time.sleep(1.0)
+        still = {w["hwnd"] for w in _windows()} & {w["hwnd"] for w in hits}
+        if still:
+            return f"I asked {name} to close; it's still open, maybe asking you to save something."
+        return f"Closed {name}."
+    from skills.quick_actions import SITES
+    site = name.removesuffix(" tab").strip()
+    if site in SITES or "." in site:
+        closed = _close_tab(site.split(".")[0], windows)
+        if closed:
+            return f"Closed the {site} tab." if closed == 1 else f"Closed {closed} {site} tabs."
+        return (f"I couldn't see {site} open. I can only close it when it's the tab showing in the browser "
+                "window.")
+    return f"{name.capitalize()} isn't open."
 
 
 # ---------- volume ----------
@@ -147,9 +358,17 @@ def lock_screen(a=None):
 SKILLS = [
     {
         "name": "open_app",
-        "description": "Open an installed app on the user's computer by name, e.g. Brave, Chrome, Spotify, Apple Music, Notepad, Calculator, VS Code. Websites (YouTube, Gmail, Netflix...) use open_website instead.",
+        "description": "Open an installed app on the user's computer by name, e.g. Brave, Chrome, Spotify, Apple Music, Notepad, Calculator, VS Code. Websites (YouTube, Gmail, Netflix...) use open_website instead. Use it every time he asks, even if it was opened earlier: you can't see what's open, so never say it's already open.",
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
         "run": open_app,
+    },
+    {
+        "name": "close_app",
+        "description": "Close an app on the user's computer by name (Spotify, Discord, Word, Chrome...), as if he "
+                       "clicked its X, or close a website's browser tab (\"close YouTube\"). Use it every time he "
+                       "asks: you can't see what's open, so never say it's already closed.",
+        "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+        "run": close_app,
     },
     {
         "name": "set_volume",

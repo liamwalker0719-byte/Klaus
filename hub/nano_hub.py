@@ -16,6 +16,7 @@ and these environment variables (all optional):
   HUB_MIC, HUB_SPEAKER   ALSA devices, e.g. plughw:CARD=EMEET  (default: the first EMEET/USB card)
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
+  HUB_SPEECH_LEVEL       how loud speech must be to count (default: learnt from his voice, see SPEECH_FLOOR)
 """
 import difflib
 import hashlib
@@ -286,7 +287,9 @@ class PC:
             return []
 
     def refresh_keys(self):
-        if time.time() - self.state.get("keys_at", 0) < 6 * 3600:
+        # Every 6 hours; every 10 minutes while the voice key hasn't come (it was added later).
+        wait = 6 * 3600 if "FISH_API_KEY" in (self.state.get("keys") or {}) else 600
+        if time.time() - self.state.get("keys_at", 0) < wait:
             return
         try:
             r = requests.post(self._url("/keys"), json={}, timeout=3,
@@ -878,9 +881,22 @@ def loudness(chunk):
     return float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
 
 
+# How loud a chunk must be to count as him talking. 400 suits the EMEET speakerphone; a cheap USB
+# mic can be much quieter, so each "Hey Jarvis" (spotted by the model, with no loudness bar)
+# teaches the hub how loud he is, and the bar moves to a share of that. Saved in hub.json.
+SPEECH_FLOOR = 400.0
+FLOOR_MIN, FLOOR_MAX, FLOOR_SHARE = 60.0, 400.0, 0.3
+
+
+def learn_floor(voice_level):
+    """The bar for this mic, from how loud he was saying the wake word. (The room's hum, times 3,
+    stays a second bar on top: see record().)"""
+    return max(FLOOR_MIN, min(FLOOR_MAX, voice_level * FLOOR_SHARE))
+
+
 def record(mic, noise, start_wait=5.0, max_seconds=15.0):
     """What he says next, until he stops talking. None if he says nothing."""
-    level = max(400.0, noise * 3)
+    level = max(SPEECH_FLOOR, noise * 3)
     chunks, heard, quiet, waited = [], False, 0.0, 0.0
     step = CHUNK / RATE
     while True:
@@ -1104,11 +1120,25 @@ class NameSpotter:
 
 
 class Voice:
-    def __init__(self, device):
+    def __init__(self, device, keys=None):
         self.device = device
-        self.key, self.voice, self.model = fish_settings()
+        self._own_key, self.voice, self.model = fish_settings()
+        self._keys = keys   # the keys the PC shared when they paired (the Fish key lives in its .env now)
         self.fish_failed_at = 0
         self.replies, self.last_reply = {}, None
+
+    @property
+    def key(self):
+        if self._own_key:
+            return self._own_key
+        try:
+            return (self._keys() if self._keys else {}).get("FISH_API_KEY") or None
+        except Exception:
+            return None
+
+    @key.setter
+    def key(self, value):
+        self._own_key = value
 
     def say(self, text):
         log("Hikari:", text)
@@ -1238,15 +1268,34 @@ class Hub:
         self.brain = FreeBrain(self.state)
         mic_dev, spk_dev = devices()
         log("microphone", mic_dev, "| speaker", spk_dev)
-        self.voice = Voice(spk_dev)
+        self.voice = Voice(spk_dev, self.brain.keys)
         self.mic = Mic(mic_dev)
         self.noise = 300.0
+        global SPEECH_FLOOR
+        try:
+            SPEECH_FLOOR = float(os.getenv("HUB_SPEECH_LEVEL") or self.state.get("speech_floor") or SPEECH_FLOOR)
+        except ValueError:
+            pass
+        log("speech counts above loudness {:.0f} (say \"Hey Jarvis\" to fit it to this mic)".format(SPEECH_FLOOR))
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
         self.alarm_due = threading.Event()    # the wake-up alarm's time came: the main loop rings it
         self.alarm_stop = threading.Event()   # the manual-off button was pressed
         self.alarm_button = None
+
+    def fit_floor(self, voice_level):
+        """He just said "Hey Jarvis" this loud: fit the speech bar to this mic and save it."""
+        global SPEECH_FLOOR
+        if os.getenv("HUB_SPEECH_LEVEL"):
+            return
+        new = learn_floor(voice_level)
+        if abs(new - SPEECH_FLOOR) > 0.15 * SPEECH_FLOOR:
+            log("speech level fitted to this mic: {:.0f} -> {:.0f} (his voice {:.0f})".format(
+                SPEECH_FLOOR, new, voice_level))
+            SPEECH_FLOOR = new
+            self.state["speech_floor"] = round(new)
+            save_state(self.state)
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1626,6 +1675,7 @@ class Hub:
         self.alarm_button = alarm_clock.start_button(self.alarm_stop.set, log,
                                                      env_keys().get("HUB_ALARM_BUTTON_PIN"))
         threading.Thread(target=self.alarm_watch, daemon=True, name="alarm").start()
+        recent = []
         while True:
             if self.alarm_due.is_set():
                 self.alarm_due.clear()
@@ -1637,11 +1687,15 @@ class Hub:
                 model.reset()
                 self.mic.drain(0.2)
             chunk = self.mic.read()
-            self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
+            level = loudness(chunk)
+            self.noise = 0.995 * self.noise + 0.005 * level
+            recent = (recent + [level])[-20:]   # the last 1.6 s: the wake word, when the model spots it
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
+            if woken:
+                self.fit_floor(max(recent))
             rest = None
-            word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
+            word = spotter.feed(chunk, level > max(SPEECH_FLOOR, self.noise * 3))
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys())
                 if heard:

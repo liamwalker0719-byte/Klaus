@@ -288,6 +288,19 @@ class PC:
         except (requests.RequestException, ValueError):
             return []
 
+    def speak(self, text):
+        """(pcm, rate) in his voice, made by the PC (fast) while it's on; None if it's off or can't."""
+        if not (getattr(self, "is_up", False) and self.state.get("token")):
+            return None
+        try:
+            r = requests.post(self._url("/speak"), json={"text": text}, timeout=(2, 20),
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            if r.ok and r.content and r.headers.get("X-Rate"):
+                return r.content, int(r.headers["X-Rate"])
+        except (requests.RequestException, ValueError) as e:
+            log("PC voice failed:", e)
+        return None
+
     def refresh_keys(self):
         # Every 6 hours; every 10 minutes while the voice key hasn't come (it was added later).
         wait = 6 * 3600 if "FISH_API_KEY" in (self.state.get("keys") or {}) else 600
@@ -1147,8 +1160,9 @@ def split_sentences(text):
 
 
 class Voice:
-    def __init__(self, device, keys=None):
+    def __init__(self, device, keys=None, pc=None):
         self.device = device
+        self.pc = pc   # while the PC is on it makes the voice (the Pi 4 needs ~5 s a sentence)
         self._own_key, self.voice, self.model = fish_settings()
         self._keys = keys   # the keys the PC shared when they paired (the Fish key lives in its .env now)
         self.fish_failed_at = 0
@@ -1180,7 +1194,7 @@ class Voice:
             except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
                 log("Fish Audio failed:", e)
             self.fish_failed_at = time.time() + getattr(self, "fish_backoff", 300)
-        if self._say_kokoro(text):
+        if self._say_from_pc(text) or self._say_kokoro(text):
             return
         try:
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
@@ -1188,6 +1202,18 @@ class Voice:
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
+
+    def _say_from_pc(self, text):
+        pc = getattr(self, "pc", None)
+        got = pc.speak(text) if pc is not None else None
+        if not got:
+            return False
+        try:
+            self._play(*got)
+            return True
+        except (OSError, subprocess.SubprocessError) as e:
+            log("couldn't play the PC's voice:", e)
+            return False
 
     def kokoro(self):
         """(model, voice, speed, effect) for the PC's offline voice, or None (not installed: espeak)."""
@@ -1385,7 +1411,7 @@ class Hub:
         self.brain = FreeBrain(self.state)
         mic_dev, spk_dev = devices()
         log("microphone", mic_dev, "| speaker", spk_dev)
-        self.voice = Voice(spk_dev, self.brain.keys)
+        self.voice = Voice(spk_dev, self.brain.keys, self.pc)
         self.mic = Mic(mic_dev)
         self.noise = 300.0
         global SPEECH_FLOOR

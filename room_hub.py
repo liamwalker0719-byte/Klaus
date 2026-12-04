@@ -152,6 +152,21 @@ def token_ok(token: str) -> bool:
     return bool(saved and token and secrets.compare_digest(str(saved), str(token)))
 
 
+def speak(text: str):
+    """(int16 pcm bytes, rate) in Klaus's offline voice (Kokoro + the effect), or None."""
+    try:
+        from audio import tts
+        got = tts._synth_local(text)
+        if not got:
+            return None
+        audio, rate = got
+        import numpy as np
+        return np.asarray(audio, dtype=np.int16).tobytes(), int(rate)
+    except Exception as e:
+        print(f"[hub] couldn't make the voice for the room hub: {type(e).__name__}: {e}")
+        return None
+
+
 def ask(text: str) -> str:
     from brain import llm
     print(f"You (room hub): {text}")
@@ -213,6 +228,19 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         remember_hub(self.client_address[0])
         if path == "/keys":
             return self._send({"keys": free_keys(), "facts": facts()})
+        if path == "/speak":  # his voice for the hub's speaker: the PC makes it in a moment, the Pi 4 takes seconds
+            text = str(data.get("text", "")).strip()[:2000]
+            got = speak(text) if text else None
+            if not got:
+                return self._send({"error": "no voice"}, 503)
+            pcm, rate = got
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/L16")
+            self.send_header("X-Rate", str(rate))
+            self.send_header("Content-Length", str(len(pcm)))
+            self.end_headers()
+            self.wfile.write(pcm)
+            return
         if path == "/stats":  # the hub's Stats page shows PC requests too
             import stats_log
             from brain import usage

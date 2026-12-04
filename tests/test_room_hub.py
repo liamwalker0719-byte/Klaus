@@ -13,6 +13,7 @@ import config
 import room_hub
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_REAL_REQUEST = __import__("requests").Session.request   # before the test setup blocks the network
 
 
 def _nano():
@@ -644,3 +645,40 @@ def test_hub_speaks_with_the_pcs_offline_voice(tmp_path, monkeypatch):
     monkeypatch.setattr(nano, "KOKORO_DIR", str(tmp_path))             # not installed: espeak, no crash
     v = nano.Voice("default", lambda: {})
     assert v.kokoro() is None and v._say_kokoro("Hello.") is False
+
+
+def test_pc_makes_the_hubs_voice(tmp_path, monkeypatch):
+    """The Pi 4 takes seconds a sentence; while the PC is on it makes the voice instead."""
+    import http.server
+    import numpy as np
+    from audio import tts
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")        # a proxy in the environment must not catch it
+    import requests
+    monkeypatch.setattr(requests.Session, "request", _REAL_REQUEST)   # only this local server: let it through
+    session = requests.Session()
+    monkeypatch.setattr(requests, "post", session.post)
+    monkeypatch.setattr(tts, "_synth_local", lambda text: (np.arange(4, dtype=np.int16), 24000))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), room_hub._Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    nano = _nano()
+    try:
+        state = {"id": "pi"}
+        pc = nano.PC(state)
+        pc.addr, pc.port = "127.0.0.1", server.server_address[1]
+        assert pc.speak("Hello.") is None                       # not paired / not known to be on
+        monkeypatch.setattr(nano, "save_state", lambda s: None)
+        assert pc.paired()
+        pc.is_up = True
+        assert pc.speak("Hello.") == (np.arange(4, dtype=np.int16).tobytes(), 24000)
+        played = []
+        v = nano.Voice("default", lambda: {}, pc)
+        v.key = None
+        monkeypatch.setattr(v, "_play", lambda pcm, rate: played.append(rate))
+        monkeypatch.setattr(v, "_say_kokoro", lambda t: played.append("pi") or True)
+        v.say("Hello.")
+        pc.is_up = False                                        # PC off: the Pi makes it
+        v.say("Hello.")
+        assert played == [24000, "pi"]
+    finally:
+        server.shutdown()

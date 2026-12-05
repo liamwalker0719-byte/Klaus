@@ -30,8 +30,11 @@ import urllib.request
 
 import config
 
-HUB_NOTE = ("[Said out loud to the room hub, the speaker in his room (not at the PC). Your reply is spoken there: "
-            "keep it short. Anything on the PC screen may be out of his sight.]\n")
+# Only where he is: everything still runs here on the PC (open apps, lights, Claude...). An earlier
+# wording ("not at the PC") made the model say it couldn't reach his computer.
+HUB_NOTE = ("[He said this to the room speaker (the Pi hub), so he may not be looking at the PC screen. You're "
+            "still on his PC with all your tools: do what he asks as usual. Your reply is spoken on the room "
+            "speaker: keep it short.]\n")
 HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Hikari off
 # What the hub needs when the PC is off (brains, voice, Govee light, calendar, Gmail, Telegram): never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",

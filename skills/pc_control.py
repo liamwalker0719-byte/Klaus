@@ -121,7 +121,13 @@ def _find(name, names):
         if hits:
             return hits[0]
     close = difflib.get_close_matches(name, names, n=1, cutoff=0.82)
-    return close[0] if close else None
+    if close:
+        return close[0]
+    # "fusion 360" -> "autodesk fusion", "office 365" -> "office": the name without its version
+    bare = re.sub(r"\s*\b\d+\b\s*", " ", name).strip()
+    if bare != name and len(bare) >= 4:
+        return _find(bare, names)
+    return None
 
 
 def knows_app(name) -> bool:

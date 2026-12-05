@@ -795,3 +795,23 @@ def test_hub_falls_back_when_the_pc_cant_hear(monkeypatch):
         "transcribe": lambda self, a, **k: ([type("S", (), {"text": " from the Pi"})()], None)})())
     import numpy as np
     assert nano.transcribe(np.zeros(10, dtype=np.int16), {}) == "from the Pi"
+
+
+@pytest.mark.parametrize("said, clock", [
+    ("what time is it", True), ("what's the time?", True), ("tell me the time", True),
+    ("what's the time constant if the resistor is 1k and the capacitor is 1nF", False),
+    ("what's the time complexity of quicksort", False),
+])
+def test_the_clock_not_the_time_constant(said, clock):
+    from datetime import datetime
+    reply = _nano().fixed_command(said, now=datetime(2026, 12, 5, 15, 4))
+    assert (reply == "It's 3:04 PM, sir.") == clock
+
+
+def test_the_date_says_the_5th():
+    from datetime import datetime
+    nano = _nano()
+    assert nano.fixed_command("what's the date", now=datetime(2026, 12, 5)) == "It's Saturday the 5th of December, sir."
+    assert nano.fixed_command("what day is my exam", now=datetime(2026, 12, 5)) is None
+    assert [nano.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 23)] == \
+        ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd"]

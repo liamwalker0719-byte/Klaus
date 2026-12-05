@@ -446,6 +446,18 @@ def duration(text):
     return total or None
 
 
+# Asking the clock, not "the time constant of an RC circuit" or "what day is my exam".
+CLOCK_ASK = re.compile(r"\bwhat time is it\b|\btime is it\b|"
+                       r"\b(?:what(?:'s| is)?|tell me|know|got|check) the time(?: now| right now| please| sir)?\s*[?.!]*$|"
+                       r"^(?:the )?time(?: please)?\s*[?.!]*$")
+DATE_ASK = re.compile(r"\bwhat(?:'s| is)? (?:the |today's )?date(?: today)?\s*[?.!]*$|\bwhat day is (?:it|today)\b|"
+                      r"\bwhat(?:'s| is) today\s*[?.!]*$|\btoday's date\b")
+
+
+def ordinal(n):
+    return "{}{}".format(n, "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
 def fixed_command(text, speak=None, now=None, keys=None):
     """The commands that work with no brain at all. The reply, or None."""
     t = _clean(text)
@@ -456,10 +468,10 @@ def fixed_command(text, speak=None, now=None, keys=None):
     if light:
         return light
     now = now or datetime.now()
-    if re.search(r"\b(what time|the time|time is it)\b", t):
+    if CLOCK_ASK.search(t):
         return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
-    if re.search(r"\b(what day|the date|today's date|what's the date)\b", t):
-        return "It's {}, sir.".format(now.strftime("%A, %B ") + str(now.day))
+    if DATE_ASK.search(t):
+        return "It's {} the {} of {}, sir.".format(now.strftime("%A"), ordinal(now.day), now.strftime("%B"))
     if re.search(r"\b(cancel|stop|clear)\b.*\btimers?\b", t):
         n = len(_timers)
         del _timers[:]

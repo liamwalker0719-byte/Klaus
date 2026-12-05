@@ -149,7 +149,9 @@ def _command(t: str, macros: bool = True):
         if len(light) > 2:
             args["target"] = light[2]
         return "light", args
-    if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t):
+    # the clock, not "what's the time constant of this circuit"
+    if re.search(r"\bwhat(?:'s| is)? the time(?: now| right now| please| sir)?\s*[?.!]*$|\bwhat time is it\b|^time$|"
+                 r"\bthe time now\b", t):
         return "say", f"It's {_say_time(datetime.now())}, sir."
     if re.search(r"\bwhat(?:'s| is)? (?:the |today's )?date\b|\bwhat day is (?:it|today)\b|"
                  r"\bwhat(?:'s| is) today\b|\btoday's date\b", t):

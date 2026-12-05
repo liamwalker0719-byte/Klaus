@@ -135,3 +135,15 @@ def test_knows_app(monkeypatch):
 ])
 def test_more_ways_to_say_open(said, name):
     assert offline._command(offline._clean(said)) == ("open_app", {"name": name})
+
+
+def test_apps_renamed_without_their_version_number():
+    names = ["autodesk fusion", "autodesk account", "microsoft word"]
+    assert pc_control._find("fusion 360", names) == "autodesk fusion"
+    assert pc_control._find("word 2016", names) == "microsoft word"
+    assert pc_control._find("flurbo 9", names) is None
+
+
+def test_pc_clock_not_the_time_constant():
+    assert offline._command("what's the time constant of an rc circuit") is None
+    assert offline._command("what's the time")[0] == "say"

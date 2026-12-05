@@ -753,3 +753,45 @@ def test_wake_replies_come_from_the_pc_when_its_on(tmp_path, monkeypatch):
     monkeypatch.setattr(v, "kokoro_pcm", lambda t: pytest.fail("the Pi made it while the PC was on"))
     v.prepare_replies()
     assert v.replies and all(r == (b"\x01\x00" * 10, 24000) for r in v.replies.values())
+
+
+def test_pc_hears_for_the_hub(tmp_path, monkeypatch):
+    """The Pi's tiny Whisper garbles him; while the PC is on, its Whisper hears the hub's audio."""
+    import http.server
+    import numpy as np
+    import requests
+    from audio import stt
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setattr(requests.Session, "request", _REAL_REQUEST)
+    monkeypatch.setattr(requests, "post", requests.Session().post)
+    seen = []
+    monkeypatch.setattr(stt, "transcribe", lambda audio, hints=True: seen.append((len(audio), hints))
+                        or "set my alarm for 7:30")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), room_hub._Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    nano = _nano()
+    monkeypatch.setattr(nano, "save_state", lambda s: None)
+    try:
+        pc = nano.PC({"id": "pi"})
+        pc.addr, pc.port = "127.0.0.1", server.server_address[1]
+        audio = np.zeros(16000, dtype=np.int16)
+        assert pc.hear(audio) is None                          # not on/paired yet: Groq or the Pi's own
+        assert pc.paired()
+        pc.is_up = True
+        assert pc.hear(audio) == "set my alarm for 7:30"
+        assert pc.hear(audio, short=True) == "set my alarm for 7:30"
+        assert seen == [(16000, True), (16000, False)]         # a name check is heard without the hints
+        monkeypatch.setattr(nano, "PC_HEAR", pc.hear)
+        assert nano.transcribe(audio, {}) == "set my alarm for 7:30"
+    finally:
+        server.shutdown()
+
+
+def test_hub_falls_back_when_the_pc_cant_hear(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "PC_HEAR", lambda samples, short: None)
+    monkeypatch.setattr(nano, "_local_whisper", type("W", (), {
+        "transcribe": lambda self, a, **k: ([type("S", (), {"text": " from the Pi"})()], None)})())
+    import numpy as np
+    assert nano.transcribe(np.zeros(10, dtype=np.int16), {}) == "from the Pi"

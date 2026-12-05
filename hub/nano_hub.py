@@ -375,6 +375,21 @@ class PC:
         log("the PC didn't answer within {:.0f}s".format(time.time() - start))
         return False
 
+    def hear(self, samples, short=False):
+        """His words heard by the PC's Whisper; None if the PC is off or can't (then Groq or the Pi's own)."""
+        if not (getattr(self, "is_up", False) and self.state.get("token")):
+            return None
+        try:
+            r = requests.post(self._url("/transcribe" + ("?short=1" if short else "")),
+                              data=np.asarray(samples, dtype=np.int16).tobytes(), timeout=(2, 15),
+                              headers={"X-Hub-Token": self.state.get("token", ""),
+                                       "Content-Type": "application/octet-stream"})
+            if r.ok:
+                return (r.json().get("text") or "").strip()
+        except (requests.RequestException, ValueError) as e:
+            log("PC hearing failed:", e)
+        return None
+
     def speak(self, text):
         """(pcm, rate) in his voice, made by the PC (fast) while it's on; None if it's off or can't."""
         if not (getattr(self, "is_up", False) and self.state.get("token")):
@@ -1034,7 +1049,19 @@ def to_wav(samples, rate=RATE):
 _local_whisper = None
 
 
-def transcribe(samples, keys):
+PC_HEAR = None   # set by the Hub: the PC's Whisper, used first while the PC is on (local and accurate)
+
+
+def transcribe(samples, keys, short=False):
+    """His words: the PC's Whisper while it's on, else Groq's, else the Pi's tiny one.
+    short: a word or two said alone (checked for his name)."""
+    if PC_HEAR is not None:
+        try:
+            text = PC_HEAR(samples, short)
+            if text is not None:
+                return text
+        except Exception as e:
+            log("PC didn't hear it:", e)
     if keys.get("GROQ_API_KEY"):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
@@ -1525,6 +1552,8 @@ class Hub:
         mic_dev, spk_dev = devices()
         log("microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev, self.brain.keys, self.pc)
+        global PC_HEAR
+        PC_HEAR = self.pc.hear
         self.mic = Mic(mic_dev)
         self.noise = 300.0
         global SPEECH_FLOOR
@@ -1967,7 +1996,7 @@ class Hub:
             rest = None
             word = spotter.feed(chunk, level > max(SPEECH_FLOOR, self.noise * 3))
             if word is not None and not woken:
-                heard = transcribe(word, self.brain.keys())
+                heard = transcribe(word, self.brain.keys(), short=True)
                 if heard:
                     log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
                         heard, len(word) / RATE, float(np.abs(word).max())))

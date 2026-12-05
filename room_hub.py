@@ -167,6 +167,22 @@ def speak(text: str):
         return None
 
 
+MAX_AUDIO = 16000 * 2 * 30   # 30 s of the hub's 16 kHz mono audio
+
+
+def hear(pcm: bytes, short: bool = False):
+    """Text from the hub's audio, or None if the PC's speech model can't. short: a word or two
+    said alone (is it his name?), heard without the word hints so noise doesn't turn into "Klaus"."""
+    try:
+        import numpy as np
+        from audio import stt
+        audio = np.frombuffer(pcm[:len(pcm) // 2 * 2], dtype=np.int16).astype(np.float32) / 32768.0
+        return stt.transcribe(audio, hints=not short)
+    except Exception as e:
+        print(f"[hub] couldn't hear the room hub's audio: {type(e).__name__}: {e}")
+        return None
+
+
 def ask(text: str) -> str:
     from brain import llm
     print(f"You (room hub): {text}")
@@ -214,6 +230,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._home():
             return
+        if self.path.partition("?")[0] == "/transcribe":
+            return self._transcribe()
         data = self._body()
         if not isinstance(data, dict):
             return self.send_error(400)
@@ -260,6 +278,20 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 print(f"[hub] couldn't answer the room hub: {type(e).__name__}: {e}")
                 return self._send({"error": str(e)[:200]}, 500)
         self.send_error(404)
+
+    def _transcribe(self):
+        """The hub's recording (16 kHz mono int16), heard by the PC's Whisper: far better than the Pi's tiny one."""
+        if not token_ok(self.headers.get("X-Hub-Token", "")):
+            return self._send({"error": "not paired"}, 401)
+        n = int(self.headers.get("Content-Length") or 0)
+        if not 0 < n <= MAX_AUDIO:
+            return self._send({"error": "bad length"}, 400)
+        pcm = self.rfile.read(n)
+        short = "short=1" in self.path.partition("?")[2]
+        text = hear(pcm, short)
+        if text is None:
+            return self._send({"error": "no speech model"}, 503)
+        return self._send({"text": text})
 
     def log_message(self, *a):
         pass

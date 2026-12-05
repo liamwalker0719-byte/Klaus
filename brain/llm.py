@@ -912,11 +912,18 @@ _OFF_WORDS = re.compile(r"\b(?:shut(?:ting)? (?:yourself |jarvis )?down|shutdown
                         r"turn (?:yourself |jarvis )?off|go to sleep|goodbye|good bye|bye|exit|quit)\b", re.I)
 
 
+def _without_hub_note(note: str) -> str:
+    """The note minus "he said it to the room hub": that's only where he is, so quick commands
+    ("open Fusion 360") and the local model still answer it."""
+    import room_hub
+    return (note or "").replace(room_hub.HUB_NOTE, "")
+
+
 def _light_note(note: str) -> bool:
     """True when the note is only "he's answering your question" and/or what was said in the room before
     the wake word: simple commands ("skip this song") and his playlist pick still run with no model."""
     import room_context
-    rest = note or ""
+    rest = _without_hub_note(note)
     rest = rest.replace("[He's answering the question you just asked him.]\n", "")
     rest = re.sub(re.escape(room_context.NOTE.split("{text}")[0]) + r".*?\]\n", "", rest, flags=re.S)
     return not rest.strip()
@@ -970,7 +977,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             if (yield from _no_model_turn(request, followup, said, tools_used)):
                 source["kind"] = "no model"
                 return
-        if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, note):
+        if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, _without_hub_note(note)):
             try:
                 yield from _local_turn(request, said)
                 source["kind"] = "local"

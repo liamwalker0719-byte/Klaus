@@ -62,3 +62,11 @@ def test_skip_song_with_room_chatter_uses_the_media_key(monkeypatch):
 ])
 def test_shut_down_only_when_he_says_it(text, offered):
     assert bool(llm._OFF_WORDS.search(text)) == offered
+
+
+def test_room_hub_requests_still_get_quick_commands_and_the_local_model():
+    """'Open Fusion 360' said to the Pi: the hub note mustn't send it to the cloud or make it refuse."""
+    import room_hub
+    assert llm._light_note(room_hub.HUB_NOTE)
+    assert llm._without_hub_note(room_hub.HUB_NOTE + ANSWER) == ANSWER
+    assert "not at the PC" not in room_hub.HUB_NOTE and "all your tools" in room_hub.HUB_NOTE

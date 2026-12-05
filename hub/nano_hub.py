@@ -1060,7 +1060,11 @@ def transcribe(samples, keys):
 # Calling him by name: "Hikari" / "Klaus" (and "Jarvis") said on its own, like on the PC.
 _EN = (r"(?:klaus|claus|klause|clause|claws|klaws|klous|klouse|clouse|klaas|klauss|jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
        r"ykorri|hikorri|akari|icari|ikaru|hikali|hi carly|hey carly|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
-NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo)\s+)?(" + _EN + r")$")
+# Whisper also writes "Hey Klaus" as "Hey, close." These count only after hey/hi/ok, so that
+# "close the blinds" or "class starts at nine" never wakes him.
+_GREETED = r"(?:close|closs|klose|class|clouds)"
+_GREETING = r"(?:hey|hi|ok|okay|yo)"
+NAME = re.compile(r"^(?:" + _GREETING + r"\s+)?(" + _EN + r")$|^" + _GREETING + r"\s+(" + _GREETED + r")$")
 
 
 def name_then_request(text):
@@ -1070,7 +1074,7 @@ def name_then_request(text):
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"^(?:i'?m|um|uh|oh) ", "", t)
     m = re.match(r"(?:(?:hey|hi|ok|okay|yo)\s+)?(?:" + _EN + r")(?: (?:" + _EN + r"))*\b",
-                 t)
+                 t) or re.match(_GREETING + r"\s+" + _GREETED + r"\b", t)
     if not m:
         n = _fuzzy_prefix(t)
         return t[n:].strip() if n else None
@@ -1919,10 +1923,13 @@ class Hub:
         threading.Thread(target=self.pc.watch, daemon=True).start()  # find/pair with the PC, keep checking
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
         log("listening for 'Hikari', 'Klaus' or 'Hey Jarvis'")
-        self.voice.say("Room hub online, sir.")
         note = updater.pop_note(UPDATE_STATE)
-        if note:
-            self.voice.say(note)
+
+        def hello():   # in the background: making it on the Pi takes seconds, and the mic must keep being read
+            self.voice.say("Room hub online, sir.")
+            if note:
+                self.voice.say(note)
+        threading.Thread(target=hello, daemon=True, name="hello").start()
         threading.Thread(target=self.nightly_updates, daemon=True).start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
             if k.startswith("HUB_OLED"):

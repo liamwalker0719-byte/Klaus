@@ -611,12 +611,13 @@ def test_hey_jarvis_fits_the_level_and_saves_it(monkeypatch):
     ("Klaus, what's the weather?", "what's the weather"), ("Hi Klaus, turn off the lights.", "turn off the lights"),
     ("Hey Klaws, lights on", "lights on"), ("Clause, lights off", "lights off"),
     ("Hey Klaus what time is it", "what time is it"),
+    ("Hey, close.", ""), ("Hi close", ""), ("Hey close, what time is it?", "what time is it"),
 ])
 def test_klaus_with_or_without_a_command(heard, command):
     assert _nano().name_then_request(heard) == command
 
 
-@pytest.mark.parametrize("heard", ["close the blinds", "class starts at nine", "hey there"])
+@pytest.mark.parametrize("heard", ["close the blinds", "class starts at nine", "hey there", "close", "close it"])
 def test_not_his_name(heard):
     nano = _nano()
     assert nano.name_then_request(heard) is None and not nano.is_name(heard)

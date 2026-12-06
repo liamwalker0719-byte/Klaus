@@ -17,6 +17,7 @@ and these environment variables (all optional):
   HUB_MIC, HUB_SPEAKER   ALSA devices, e.g. plughw:CARD=EMEET  (default: the first EMEET/USB card)
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
+  HUB_WAKE_ON_NAME       1 = wake the PC as soon as he calls me (0 = only when a request needs it)
   HUB_SPEECH_LEVEL       how loud speech must be to count (default: learnt from his voice, see SPEECH_FLOOR)
 """
 import difflib
@@ -100,7 +101,7 @@ THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|
 WAKE_PC_ASK = re.compile(r"\b(?:turn|switch|power|boot) (?:on|up) (?:my |the )?(?:pc|computer|desktop)\b|"
                          r"\b(?:turn|switch|power|boot) (?:my |the )?(?:pc|computer|desktop) (?:on|up)\b|"
                          r"\bwake (?:up )?(?:my |the )?(?:pc|computer|desktop)(?: up)?\b", re.I)
-WAKE_WAIT = 120   # seconds to wait for Klaus on the PC to answer after the wake packet
+WAKE_WAIT = 180   # seconds to wait for Klaus on the PC after the wake packet (from shut down: boot, log in, start)
 
 
 def magic_packet(mac):
@@ -1731,9 +1732,26 @@ class Hub:
             return govee.run(found, key), True
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
 
+    def wake_early(self):
+        """He called me and the PC is off: start waking it now, so it's coming up while he talks.
+        HUB_WAKE_ON_NAME=0: wake it only when a request needs it."""
+        if (os.getenv("HUB_WAKE_ON_NAME") or env_keys().get("HUB_WAKE_ON_NAME") or "1") == "0":
+            return
+        waking = getattr(self, "waking", None)
+        if (waking is not None and waking.is_alive()) or self.pc.up() or not self.pc.mac():
+            return
+        log("called while the PC is off: waking it")
+        self.waking = threading.Thread(target=self.pc.wake, daemon=True, name="wake-pc")
+        self.waking.start()
+
     def _remote(self, text):
         up = self.pc.up()
-        if not up and getattr(self.pc, "mac", lambda: None)():   # the PC does the thinking: wake it
+        waking = getattr(self, "waking", None)
+        if not up and waking is not None and waking.is_alive():   # woken when he called me: wait for it
+            self.voice.say("Your PC is waking up, sir. One moment.")
+            waking.join(WAKE_WAIT)
+            up = self.pc.up()
+        elif not up and getattr(self.pc, "mac", lambda: None)():   # the PC does the thinking: wake it
             up = self.pc.wake(said=lambda: self.voice.say("Waking your PC, sir. One moment."))
         if up:
             reply = self.pc.ask(text)
@@ -1741,7 +1759,12 @@ class Hub:
                 self.via_pc = True
                 return reply
         if online():
-            reply = self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
+            reply = self.brain.think(text)
+            keys = getattr(self.brain, "keys", None)
+            if not reply and keys is not None and not any(keys().get(name) for name, _, _ in FREE):
+                return ("Your PC isn't answering, sir, and I have no free brain key, so I can't answer that one. "
+                        "I can still do the time, timers, your alarm and the lights.")
+            reply = reply or "Sorry sir, the free brains are all busy. Try me again in a minute."
             if THINK_HARD.search(text):  # Claude Code lives on the PC
                 reply = "Your PC is off, so I can't think hard with Claude. My best with the free brain: " + reply
             return reply
@@ -1874,6 +1897,10 @@ class Hub:
         and answers whatever in that window was said to him (talking_to_me) until it goes quiet.
         first: something he already said (a short request just after the last answer)."""
         oled.show("listening")
+        try:
+            self.wake_early()
+        except Exception as e:
+            log("couldn't start waking the PC:", e)
         if first is None:
             self.voice.reply()
             oled.show("listening")

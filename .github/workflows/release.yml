@@ -1,6 +1,6 @@
 name: release
 
-# Every merge to main that passes the tests becomes a release. Hikari on the PC
+# Every merge to main that passes the tests becomes a release. Klaus on the PC
 # and the room hub on the Nano install releases, never untested commits.
 on:
   workflow_run:

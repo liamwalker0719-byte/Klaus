@@ -1,4 +1,4 @@
-"""Hikari suggests upgrades to himself, once a week, with free models only.
+"""Klaus suggests upgrades to himself, once a week, with free models only.
 
 Every SELF_SUGGEST_DAY at SELF_SUGGEST_HOUR (or at the next start if that was missed) he looks at:
   - his last week of requests (memory/requests.jsonl via stats_log): repeated asks, ones no model answered
@@ -41,7 +41,7 @@ _started = False
 HEADER = """---
 type: plan
 tags: [plan, suggestions]
-summary: "Ideas Hikari suggests for himself each week; status new/yes/no/built. Claude: build only 'yes' rows"
+summary: "Ideas Klaus suggests for himself each week; status new/yes/no/built. Claude: build only 'yes' rows"
 updated: {date}
 ---
 # Suggestions
@@ -54,12 +54,12 @@ answering "yes 2" / "no 2" on Telegram, or by editing the table. Claude: look at
 |---|---|---|---|---|---|
 """
 
-PROMPT = """You plan upgrades for Hikari, a personal voice assistant (Windows PC + a Jetson Nano room hub,
+PROMPT = """You plan upgrades for Klaus, a personal voice assistant (Windows PC + a Jetson Nano room hub,
 Telegram and a phone web app). From the evidence below, suggest up to {n} NEW features or fixes that
 would help ziad the most. Rules:
 - Base each one on the evidence (his requests, open issues, or a repo idea), and say which.
 - Skip anything in "Already has", "Dropped" or "Already suggested", even if worded differently.
-- Small, concrete ideas Hikari could really do. No paid services.
+- Small, concrete ideas Klaus could really do. No paid services.
 Answer with one line per idea and nothing else, exactly:
 title | why (one short sentence with the evidence) | S or M or L"""
 

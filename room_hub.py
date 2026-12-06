@@ -1,6 +1,6 @@
 """The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py).
 
-The hub hears "Hey Hikari", turns speech into text and asks the PC Hikari
+The hub hears "Hey Klaus", turns speech into text and asks the PC Klaus
 here when the PC is on. When the PC is off it answers on its own with the
 free brains.
 
@@ -35,7 +35,7 @@ import config
 HUB_NOTE = ("[He said this to the room speaker (the Pi hub), so he may not be looking at the PC screen. You're "
             "still on his PC with all your tools: do what he asks as usual. Your reply is spoken on the room "
             "speaker: keep it short.]\n")
-HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Hikari off
+HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Klaus off
 # What the hub needs when the PC is off (brains, voice, Govee light, calendar, Gmail, Telegram): never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",
              "OPENROUTER_API_KEY", "GOVEE_API_KEY", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "CALENDAR_ICS_URLS",
@@ -195,7 +195,7 @@ def ask(text: str) -> str:
     except Exception:
         pass
     reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE, device="hub")).strip()
-    print(f"Hikari (room hub): {reply}")
+    print(f"Klaus (room hub): {reply}")
     return reply
 
 
@@ -274,7 +274,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 from audio import echo
                 if echo.is_echo(text):
                     # The hub's mic heard the PC saying something ("I've updated myself to v...") as his words.
-                    print(f"[hub] ignored (Hikari's own voice from the PC speaker): {text}")
+                    print(f"[hub] ignored (Klaus's own voice from the PC speaker): {text}")
                     return self._send({"reply": "", "ignored": True})
                 return self._send({"reply": ask(text) or "Done."})
             except Exception as e:

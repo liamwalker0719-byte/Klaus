@@ -1,7 +1,7 @@
 """Music on the room hub: YouTube audio through the speaker (Apple Music has no Linux player).
 
 yt-dlp finds the song, mpv plays it (audio only) through PulseAudio, so it comes out of
-the same speaker as Hikari. Voice commands (handle() returns a reply, or None if the words
+the same speaker as Klaus. Voice commands (handle() returns a reply, or None if the words
 weren't about music):
   play <song / artist>      pause / resume      volume up / down      what's playing
   play my <name> playlist   a whole YouTube playlist, song after song ("shuffle ..." mixes it)
@@ -38,7 +38,7 @@ _lock = threading.RLock()
 SAVED = os.path.join(HUB_DIR, "playlists.json")
 MAX_TRACKS = 200
 
-_FILLER = r"(?:can you |could you |would you |will you |please |hikari,? |klaus,? )*"
+_FILLER = r"(?:can you |could you |would you |will you |please |klaus,? )*"
 PLAY = re.compile(r"^" + _FILLER + r"(?:play|put on|queue up|start playing)\s+(?:me\s+)?(?:the\s+song\s+|some\s+)?(.+?)"
                   r"(?:\s+on\s+(?:youtube|spotify|apple music|the speaker))?(?:\s+please)?$")
 GENERIC = re.compile(r"^(?:some\s+)?(?:music|a song|songs|something|anything|tunes)$")
@@ -312,7 +312,7 @@ def set_volume(v):
 
 
 def duck(on):
-    """Turn the music down while he's talking to Hikari, back up after."""
+    """Turn the music down while he's talking to Klaus, back up after."""
     global _ducked
     _ducked = bool(on)
     if playing():
@@ -320,7 +320,7 @@ def duck(on):
 
 
 def handle(text):
-    """A reply if this was about music, else None (so the rest of Hikari answers it)."""
+    """A reply if this was about music, else None (so the rest of Klaus answers it)."""
     t = _words(text)
     if not t:
         return None

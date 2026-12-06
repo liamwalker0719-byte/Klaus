@@ -1,10 +1,10 @@
 """Klaus room hub: runs on the Raspberry Pi (or a Jetson Nano) with a USB speakerphone.
 
-  1. Listens for "Hikari" or "Klaus" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
+  1. Listens for "Klaus" or "Klaus" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
   2. Records what you say and turns it into text (Groq's free Whisper; the
      small local Whisper when the internet is down, if it's installed).
   3. Answers:
-       PC Hikari is on   -> the PC answers (all its tools, memory and music)
+       PC Klaus is on   -> the PC answers (all its tools, memory and music)
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
@@ -42,14 +42,14 @@ import numpy as np
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
+import govee  # noqa: E402  (the Govee light; shared with PC Klaus)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
-import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
-import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
+import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Klaus)
+import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Klaus)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import alarm_clock  # noqa: E402  (the wake-up alarm: "real eyes, realize, real lies")
 
@@ -60,7 +60,7 @@ STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
 UPDATE_HOUR = 3  # nightly update check, 3 AM
-UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
+UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|klaus)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
 HOME = (43.84, -79.09, "Pickering")  # weather for the free brains
@@ -168,7 +168,7 @@ def save_state(state: dict):
 
 
 def fish_settings():
-    """The Fish Audio key and voice from the PC's config.py (same Hikari voice)."""
+    """The Fish Audio key and voice from the PC's config.py (same Klaus voice)."""
     key, voice = os.getenv("FISH_API_KEY"), None
     try:
         with open(os.path.join(REPO, "config.py")) as f:
@@ -197,7 +197,7 @@ class PC:
         return "http://{}:{}{}".format(self.addr, self.port, path)
 
     def find(self, wait=1.5):
-        """Ask the home network where PC Hikari is (UDP broadcast)."""
+        """Ask the home network where PC Klaus is (UDP broadcast)."""
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         s.settimeout(wait)
@@ -210,7 +210,7 @@ class PC:
                 if self.state.get("pc") != self.addr:
                     self.state["pc"] = self.addr
                     save_state(self.state)
-                    log("found PC Hikari at", self.addr)
+                    log("found PC Klaus at", self.addr)
                 return True
         except (OSError, ValueError):
             pass
@@ -218,17 +218,17 @@ class PC:
             s.close()
         return False
 
-    HEARTBEAT_OK = 40  # seconds: PC Hikari reports in every 15 s
+    HEARTBEAT_OK = 40  # seconds: PC Klaus reports in every 15 s
 
     def heard_from(self, token, ip):
-        """PC Hikari's heartbeat (POST /pc-alive on the phone API). It works even when the PC's
+        """PC Klaus's heartbeat (POST /pc-alive on the phone API). It works even when the PC's
         firewall blocks the hub's pings, and it moves the hub to the PC's new address."""
         mine = self.state.get("token") or ""
         if not (mine and token) or not hmac.compare_digest(str(token), str(mine)):
             return False
         now = time.time()
         if ip and ip != self.addr:
-            log("PC Hikari is now at", ip)
+            log("PC Klaus is now at", ip)
             self.addr = ip
             self.state["pc"] = ip
             save_state(self.state)
@@ -240,7 +240,7 @@ class PC:
         return time.time() - getattr(self, "heartbeat_at", 0) < self.HEARTBEAT_OK
 
     def up(self) -> bool:
-        """Is PC Hikari there? Answered from the last check (watch() keeps it fresh), so a request
+        """Is PC Klaus there? Answered from the last check (watch() keeps it fresh), so a request
         never waits 2-3 s to find out the PC is off."""
         if self._heartbeat_recent():
             return True
@@ -298,9 +298,9 @@ class PC:
                 self.state["keys"] = r.json().get("keys") or {}
                 self.state["facts"] = r.json().get("facts") or []
                 save_state(self.state)
-                log("paired with PC Hikari; free brain keys saved for when it's off")
+                log("paired with PC Klaus; free brain keys saved for when it's off")
                 return True
-            log("PC Hikari won't pair:", r.text[:120])
+            log("PC Klaus won't pair:", r.text[:120])
         except (requests.RequestException, ValueError) as e:
             log("pairing failed:", e)
         return False
@@ -432,7 +432,7 @@ _timers = []  # (when, label)
 
 def _clean(text):
     t = re.sub(r"[^\w\s:']", " ", (text or "").lower())
-    t = re.sub(r"^\s*(hey\s+)?(?:jarvis|hikari|klaus)\s+", "", t)
+    t = re.sub(r"^\s*(hey\s+)?(?:jarvis|klaus)\s+", "", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -594,9 +594,9 @@ def icloud_add(keys, start, minutes, title):
     uid = uuid.uuid4().hex
     fmt = "%Y%m%dT%H%M%S"
     end = start + timedelta(minutes=minutes)
-    ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hikari//Room hub//EN\r\nBEGIN:VEVENT\r\n"
-           "UID:{uid}@hikari\r\nDTSTAMP:{now}Z\r\nDTSTART:{s}\r\nDTEND:{e}\r\nSUMMARY:{t}\r\n"
-           "DESCRIPTION:Added by Hikari (room hub)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").format(
+    ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Klaus//Room hub//EN\r\nBEGIN:VEVENT\r\n"
+           "UID:{uid}@klaus\r\nDTSTAMP:{now}Z\r\nDTSTART:{s}\r\nDTEND:{e}\r\nSUMMARY:{t}\r\n"
+           "DESCRIPTION:Added by Klaus (room hub)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").format(
         uid=uid, now=time.strftime(fmt, time.gmtime()), s=start.strftime(fmt), e=end.strftime(fmt),
         t=title.replace("\n", " ").replace(",", "\\,").replace(";", "\\;")[:120])
     r = requests.put(url.rstrip("/") + "/" + uid + ".ics", data=ics.encode(), timeout=15,
@@ -742,7 +742,7 @@ MACROS = (
 
 
 _FACT_STOP = {"the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it", "my", "me", "i", "you", "for",
-              "what", "what's", "do", "does", "can", "with", "at", "be", "he", "his", "sir", "hikari", "klaus"}
+              "what", "what's", "do", "does", "can", "with", "at", "be", "he", "his", "sir", "klaus"}
 
 
 def relevant_facts(facts, about, limit=8):
@@ -1097,9 +1097,8 @@ def transcribe(samples, keys, short=False):
         return ""
 
 
-# Calling him by name: "Hikari" / "Klaus" (and "Jarvis") said on its own, like on the PC.
-_EN = (r"(?:klaus|claus|klause|clause|claws|klaws|klous|klouse|clouse|klaas|klauss|jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
-       r"ykorri|hikorri|akari|icari|ikaru|hikali|hi carly|hey carly|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+# Calling him by name: "Klaus" / "Klaus" (and "Jarvis") said on its own, like on the PC.
+_EN = (r"(?:klaus|claus|klause|clause|claws|klaws|klous|klouse|clouse|klaas|klauss|jarvis|jervis|javis)")
 # Whisper also writes "Hey Klaus" as "Hey, close." These count only after hey/hi/ok, so that
 # "close the blinds" or "class starts at nine" never wakes him.
 _GREETED = r"(?:close|closs|klose|class|clouds)"
@@ -1108,7 +1107,7 @@ NAME = re.compile(r"^(?:" + _GREETING + r"\s+)?(" + _EN + r")$|^" + _GREETING + 
 
 
 def name_then_request(text):
-    """("rest of the sentence") when he starts with his name: "Hikari, turn the lights off" -> "turn the lights
+    """("rest of the sentence") when he starts with his name: "Klaus, turn the lights off" -> "turn the lights
     off". "" when it's only the name, None when it doesn't start with the name."""
     t = re.sub(r"[^a-z0-9%' ]", " ", (text or "").lower())
     t = re.sub(r"\s+", " ", t).strip()
@@ -1122,15 +1121,15 @@ def name_then_request(text):
 
 
 def sounds_like_name(words):
-    """Whisper's near misses of "Hikari" ("hokari", "hikaree", "he kari"): one or two words, glued."""
+    """Whisper's near misses of "Klaus" ("klaws", "kla us"): one or two words, glued."""
     w = "".join(words)
     if not 4 <= len(w) <= 9 or not w.isalpha():
         return False
-    return any(difflib.SequenceMatcher(None, w, n).ratio() >= 0.76 for n in ("hikari", "hikary", "heykari"))
+    return any(difflib.SequenceMatcher(None, w, n).ratio() >= 0.76 for n in ("klaus",))
 
 
 def _fuzzy_prefix(t):
-    """Length of a fuzzy "Hikari" at the start of t (after hey/hi/ok), or 0."""
+    """Length of a fuzzy "Klaus" at the start of t (after hey/hi/ok), or 0."""
     words = t.split()
     start = 1 if words[:1] and words[0] in ("hey", "hi", "ok", "okay", "yo") else 0
     for n in (2, 1):
@@ -1140,7 +1139,7 @@ def _fuzzy_prefix(t):
 
 
 def request_then_name(text):
-    """("good morning") for "Good morning, Hikari": a short request that ends with his name. Else None."""
+    """("good morning") for "Good morning, Klaus": a short request that ends with his name. Else None."""
     t = re.sub(r"[^a-z0-9%' ]", " ", (text or "").lower())
     t = re.sub(r"\s+", " ", t).strip()
     m = re.search(r"\b(?:" + _EN + r")$", t)
@@ -1196,7 +1195,7 @@ CARRY_ON = re.compile(r"^(?:and|also|then|what about|how about|ok(?:ay)? and|act
 
 
 def talking_to_me(text, last_reply="", keys=None, ask=None):
-    """During the follow-up window: was this said to Hikari, or to someone else in the room?
+    """During the follow-up window: was this said to Klaus, or to someone else in the room?
     Free rules first; only when they can't tell, a one-word yes/no from Groq's small free model."""
     if not addressed(text, last_reply):
         return False
@@ -1232,7 +1231,7 @@ def _judge(text, last_reply, keys):
 
 class NameSpotter:
     """Finds a short phrase said on its own (a pause, 0.25-4 s of speech, a pause): the shape of
-    someone calling "Hikari", or a quick command with his name ("good morning, Hikari").
+    someone calling "Klaus", or a quick command with his name ("good morning, Klaus").
     feed() returns its audio when it ends."""
     PAUSE = 5        # chunks of quiet (0.4 s) before and after
     MIN, MAX = 3, 100  # 0.24 s to 8 s of speech ("Klaus, set my alarm for 7:30 on weekdays and lights off")
@@ -1329,7 +1328,7 @@ class Voice:
         self._own_key = value
 
     def say(self, text):
-        log("Hikari:", text)
+        log("Klaus:", text)
         oled.show("speaking", text)
         if self.key and time.time() < self.fish_failed_at:
             pass  # Fish failed a moment ago: local voice until it's time to try again
@@ -1486,7 +1485,7 @@ class Voice:
         return r.content if r.ok and r.content else None
 
     def prepare_replies(self):
-        """Make "Yes, sir?" and friends once in the Hikari voice and keep them on disk."""
+        """Make "Yes, sir?" and friends once in the Klaus voice and keep them on disk."""
         folder = os.path.join(HUB_DIR, "wake_replies")
         os.makedirs(folder, exist_ok=True)
         fish = bool(self.key)
@@ -1526,7 +1525,7 @@ class Voice:
         log("{} wake replies ready".format(len(self.replies)))
 
     def reply(self):
-        """Answer the wake word with a short "Sir?" (cached Hikari voice, else espeak-ng, else a beep)."""
+        """Answer the wake word with a short "Sir?" (cached Klaus voice, else espeak-ng, else a beep)."""
         text = random.choice([t for t in WAKE_REPLIES if t != self.last_reply] or list(WAKE_REPLIES))
         self.last_reply = text
         try:
@@ -1552,6 +1551,20 @@ class Voice:
 
 
 # ---------- the loop ----------
+
+LIGHT_FOLLOW = 90   # seconds after a light command when "turn blue" / "off" / "dim it" still means the lights
+
+
+def light_follow_up(text):
+    """The light command in a short follow-up that doesn't say "lights" ("turn blue", "make it red",
+    "off", "dim it to 20"), or None."""
+    bare = re.sub(r"^(?:and |then |also |now |ok |okay )*(?:can you |could you |please )?"
+                  r"(?:set|turn|make|change|put|dim|go|switch)?\s*(?:it|them|those|that)?\s*(?:to |into )?",
+                  "", _clean(text).strip(" .!?,"))
+    if not bare or len(bare.split()) > 3:
+        return None
+    return govee.parse("turn the lights " + bare) or govee.parse("set the lights " + bare)
+
 
 class Hub:
     def __init__(self):
@@ -1725,10 +1738,10 @@ class Hub:
             return reply, False
         key = self.brain.keys().get("GOVEE_API_KEY")
         found = govee.parse(part)
-        if not found and after_light:  # "turn the lights on and set to 50%": the second half is the light too
-            bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
-            found = govee.parse("set the lights " + bare) if bare else None
+        if not found and (after_light or time.time() - getattr(self, "light_at", 0) < LIGHT_FOLLOW):
+            found = light_follow_up(part)   # "turn the lights on and set to 50%", or "now blue" just after
         if found:
+            self.light_at = time.time()
             return govee.run(found, key), True
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
 
@@ -1931,7 +1944,7 @@ class Hub:
                     self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
                     keys = self.brain.keys()
                     if not keys.get("GROQ_API_KEY"):
-                        log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
+                        log("no Groq key yet: start PC Klaus so the hub can pair, or put GROQ_API_KEY=gsk_... in "
                             + KEYS_FILE)
                 t0 = time.time()
                 oled.show("thinking")
@@ -1962,7 +1975,7 @@ class Hub:
             reply = self.answer(text)
             log("(answered in {:.1f}s)".format(time.time() - t0))
             if not reply:  # nothing to say (we heard the PC talking): keep listening for him
-                log("(heard PC Hikari's own voice, still listening)")
+                log("(heard PC Klaus's own voice, still listening)")
                 following = True
                 continue
             self.last_reply = reply
@@ -1980,17 +1993,17 @@ class Hub:
             openwakeword.utils.download_models(["hey_jarvis"])
         except Exception as e:
             log("couldn't download the wake word model ({}); using the copy on disk".format(e))
-        # "Hey Hikari" / "Hey Klaus" once trained (wakewords/README.md): put the .onnx
+        # "Hey Klaus" / "Hey Klaus" once trained (wakewords/README.md): put the .onnx
         # files in ~/.jarvis-hub or the repo's wakewords folder. "Hey Jarvis" until then.
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        custom = [p for name in ("hey_hikari.onnx", "hey_klaus.onnx")
+        custom = [p for name in ("hey_klaus.onnx",)
                   for p in (os.path.join(HUB_DIR, name), os.path.join(here, "wakewords", name)) if os.path.exists(p)]
         model = Model(wakeword_models=["hey_jarvis"] + custom, inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
         spotter = NameSpotter()
         threading.Thread(target=self.pc.watch, daemon=True).start()  # find/pair with the PC, keep checking
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
-        log("listening for 'Hikari', 'Klaus' or 'Hey Jarvis'")
+        log("listening for 'Klaus', 'Klaus' or 'Hey Jarvis'")
         note = updater.pop_note(UPDATE_STATE)
 
         def hello():   # in the background: making it on the Pi takes seconds, and the mic must keep being read
@@ -2041,7 +2054,7 @@ class Hub:
                         heard, len(word) / RATE, float(np.abs(word).max())))
                 rest = name_then_request(heard)
                 if rest is None:
-                    rest = request_then_name(heard)  # "Good morning, Hikari"
+                    rest = request_then_name(heard)  # "Good morning, Klaus"
                 woken = is_name(heard) or rest is not None
             if woken:
                 spotter = NameSpotter()

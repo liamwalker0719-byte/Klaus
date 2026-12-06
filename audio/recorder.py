@@ -18,7 +18,7 @@ try:
     _vad = webrtcvad.Vad(config.VAD_AGGRESSIVENESS)
 except Exception as e:  # not installed / failed to load
     print(f"[mic] voice detector unavailable ({e}); using loudness only.\n"
-          f"      To install it for the Python that runs Hikari:\n"
+          f"      To install it for the Python that runs Klaus:\n"
           f'      "{sys.executable}" -m pip install webrtcvad-wheels')
     _vad = None
 
@@ -39,7 +39,7 @@ def _level(device, seconds=0.4) -> float:
 def check_mic() -> bool:
     """If the chosen mic sends nothing but zeros (muted, blocked in Windows privacy settings, or the default
     input switched to a device that isn't there), try the other microphones and use the first one that
-    hears anything. Dec 1: every reading was 0 and Hikari couldn't hear him. False if none can."""
+    hears anything. Dec 1: every reading was 0 and Klaus couldn't hear him. False if none can."""
     try:
         if _level(config.MIC_DEVICE) > 0:
             return True
@@ -115,7 +115,7 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
     you've finished the sentence; a "thinking" pause waits longer.
 
     Background voices also sound like speech, so once you've started talking
-    Hikari learns how loud *you* are. After that, only sound at least
+    Klaus learns how loud *you* are. After that, only sound at least
     SPEAKER_DROP of your level counts as you still talking; quieter chatter
     in the room is treated as silence, so he stops recording when you stop."""
     if start_timeout is None:
@@ -186,9 +186,9 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
 
 
 def chime(stream) -> float:
-    """A short spoken reply ("Yes, sir?") or two-tone beep so you know Hikari is listening. Returns its length.
+    """A short spoken reply ("Yes, sir?") or two-tone beep so you know Klaus is listening. Returns its length.
     The mic keeps running (like GLaDOS and Home Assistant's pre-roll buffer),
-    so "Hey Hikari, what's the weather" said in one go isn't cut; the
+    so "Hey Klaus, what's the weather" said in one go isn't cut; the
     recorder just doesn't count the beep as speech."""
     if not config.WAKE_CHIME:
         return 0.0

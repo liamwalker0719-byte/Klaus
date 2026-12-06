@@ -1,4 +1,4 @@
-"""The hub's phone API (hub/phone_api.py): Siri Shortcut / web app talk to Hikari."""
+"""The hub's phone API (hub/phone_api.py): Siri Shortcut / web app talk to Klaus."""
 import ast
 import importlib.util
 import json
@@ -59,7 +59,7 @@ def test_ask_needs_the_token_and_answers(tmp_path):
             _post(port, {"text": "lights on"}, "guess")
         assert e.value.code == 401 and heard == ["lights on"]
         with urllib.request.urlopen("http://127.0.0.1:{}/ping".format(port), timeout=5) as r:
-            assert json.loads(r.read()) == {"hikari": True}
+            assert json.loads(r.read()) == {"klaus": True}
     finally:
         srv.shutdown()
 

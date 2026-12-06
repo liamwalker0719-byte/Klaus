@@ -160,7 +160,7 @@ def test_conversation_decline_resumes(mine, monkeypatch):
 
 def test_named_playlist_plays_with_no_model():
     from skills import music
-    for said, want in (("play my gym playlist", "gym"), ("Hikari, put on the Gym playlist please", "Gym"),
+    for said, want in (("play my gym playlist", "gym"), ("Klaus, put on the Gym playlist please", "Gym"),
                        ("can you play my Performative playlist", "Performative"),
                        ("shuffle my workout play list", "workout")):
         assert music.playlist_request(said) == want, said

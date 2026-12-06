@@ -1,7 +1,7 @@
-# systemd service: starts Hikari on boot and restarts it if it crashes.
+# systemd service: starts Klaus on boot and restarts it if it crashes.
 # install_pi.sh fills in USER and DIR and installs this for you.
 [Unit]
-Description=HIKARI voice assistant
+Description=KLAUS voice assistant
 After=network-online.target sound.target
 Wants=network-online.target
 

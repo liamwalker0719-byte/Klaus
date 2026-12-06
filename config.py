@@ -305,7 +305,6 @@ WAKE_WORD_MODEL = "hey_jarvis"
 # ./wakewords (see wakewords/README.md). Used when the file exists.
 CUSTOM_WAKE_WORDS = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_klaus.onnx"),
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_hikari.onnx"),
 ]
 WAKE_THRESHOLD = 0.5
 # Also wake on just "Klaus": a short word said on its own (a pause before and

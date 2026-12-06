@@ -8,7 +8,7 @@ is shifted or has a stripe down the side. HUB_OLED=0 turns the screen off.
 
 A face drawn with Pillow shapes: idle blinks now and then and takes turns with a big clock and the
 date; listening opens the eyes wide; thinking looks side to side with a spinner; speaking adds a
-pulsing bar under the eyes. Hikari's words show under the face, and a playing song scrolls along
+pulsing bar under the eyes. Klaus's words show under the face, and a playing song scrolls along
 the bottom. frame() draws one picture with no screen attached (tests use it). Runs on Python 3.8."""
 import math
 import os

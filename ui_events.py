@@ -19,7 +19,7 @@ def on(fn):
     _listeners.append(fn)
 
 
-last_you = 0.0   # when he last said or typed something to Hikari (time.time())
+last_you = 0.0   # when he last said or typed something to Klaus (time.time())
 
 
 def emit(kind, text=""):
@@ -58,13 +58,13 @@ def poll():
         return None
 
 
-# ---------- one Hikari at a time ----------
+# ---------- one Klaus at a time ----------
 _INSTANCE_PORT = 47811
 _instance_lock = None
 
 
 def already_running() -> bool:
-    """True if another Hikari is open (say, the shortcut was clicked twice):
+    """True if another Klaus is open (say, the shortcut was clicked twice):
     two would fight over the microphone. Holds a local port while running."""
     global _instance_lock
     import socket

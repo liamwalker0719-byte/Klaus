@@ -34,7 +34,7 @@ def repos(tmp_path, monkeypatch):
     monkeypatch.setattr(updater, "_healthy_later", lambda path: None)
     restarts = []
     monkeypatch.setattr(updater, "restart", lambda: restarts.append(1))
-    monkeypatch.delenv("HIKARI_NO_UPDATE", raising=False)
+    monkeypatch.delenv("KLAUS_NO_UPDATE", raising=False)
     return dev, here, str(tmp_path / "state.json"), restarts
 
 
@@ -89,7 +89,7 @@ def test_rolls_back_after_two_crashes_and_skips_that_release(repos):
 def test_off_switch(repos, monkeypatch):
     dev, here, state, restarts = repos
     release(dev, "two", "v2")
-    monkeypatch.setenv("HIKARI_NO_UPDATE", "1")
+    monkeypatch.setenv("KLAUS_NO_UPDATE", "1")
     before = head(here)
     updater.on_start(state, pip=False)
     assert head(here) == before

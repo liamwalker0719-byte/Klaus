@@ -62,7 +62,7 @@ def test_memory_facts_are_searchable(monkeypatch, tmp_path):
     monkeypatch.setattr(memory, "load_facts", lambda: ["His Thermo professor is Dr. Rahman."])
     mf.index_all()
     out = mf.search_my_files({"question": "who is my thermo professor"})
-    assert "Hikari's memory" in out and "Rahman" in out
+    assert "Klaus's memory" in out and "Rahman" in out
 
 
 def test_embeddings_used_when_available(monkeypatch, tmp_path):

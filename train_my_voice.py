@@ -6,13 +6,13 @@ saying it. Takes about 3 minutes:
 Needs: pip install scikit-learn scipy tqdm
 
 It checks the built-in "Hey Jarvis" wake word (the one openWakeWord ships),
-so say "Hey Jarvis" here, not "Hey Hikari": that one needs its own model
+so say "Hey Jarvis" here, not "Hey Klaus": that one needs its own model
 (wakewords/README.md). Calling him "Klaus" by name never needs this.
 
 It records you saying "Hey Jarvis" a few times, then some ordinary talking
 and room noise, and trains openWakeWord's "custom verifier" on them
 (github.com/dscripka/openWakeWord, docs/custom_verifier_models.md, Apache-2.0).
-The result is memory/my_voice_verifier.pkl; Hikari loads it at startup.
+The result is memory/my_voice_verifier.pkl; Klaus loads it at startup.
 Delete that file to go back to waking for anyone. Run again to retrain
 (for example after moving the mic or to a new room)."""
 import os
@@ -101,7 +101,7 @@ def main():
               "\nTry again saying \"Hey Jarvis\" a little closer to the mic.")
         return
     os.replace(tmp, config.WAKE_VERIFIER)   # only a finished verifier replaces the old one
-    print(f"\nDone: {config.WAKE_VERIFIER}\nRestart Hikari. He'll now only wake for your voice."
+    print(f"\nDone: {config.WAKE_VERIFIER}\nRestart Klaus. He'll now only wake for your voice."
           "\nIf he stops hearing you, run this again (closer to how you normally talk) or delete that file.")
 
 

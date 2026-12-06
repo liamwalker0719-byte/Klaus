@@ -5,7 +5,7 @@
    and locking the PC.
 2. Anything else goes to the local Ollama model (config.LOCAL_MODEL, or
    OFFLINE_MODEL), with only the tools that work offline.
-3. If there's no local model either, Hikari says briefly that it needs the
+3. If there's no local model either, Klaus says briefly that it needs the
    internet.
 
 Speech-to-text (faster-whisper), the wake word (openWakeWord) and the backup
@@ -133,10 +133,10 @@ def _command(t: str, macros: bool = True):
         found = _macros.parse(t)
         if found:
             return found
-    if re.fullmatch(r"(?:(?:go |please )?update (?:yourself|hikari|jarvis|klaus)|check for (?:an? )?updates?|"
+    if re.fullmatch(r"(?:(?:go |please )?update (?:yourself|jarvis|klaus)|check for (?:an? )?updates?|"
                     r"get (?:the )?(?:latest|newest) (?:version|update|release))(?: now| please)?", t):
         # Run it, never let a model claim it ("I'm now running the latest version": it needs a restart).
-        return "update_hikari", {}
+        return "update_klaus", {}
     from skills import habits
     habit = habits.parse(t)
     if habit:

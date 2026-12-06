@@ -3,9 +3,9 @@
 A local, voice-controlled room assistant. Say "Klaus", talk, and he answers out loud, controls the
 room and does jobs on the PC. Wake word → Whisper (speech to text) → a local brain (Ollama) → voice.
 
-KLAUS started as a fork of a classmate's project, [Hikari](https://github.com/yadgv/Jarvis), and has
-been adapted to this room and hardware. Some file and setting names (`jarvis.log`, `hey_hikari.onnx`,
-the `Hikari/` notes folder) still come from that project.
+KLAUS started as a fork of a classmate's project ([yadgv/Jarvis](https://github.com/yadgv/Jarvis)) and has
+been adapted to this room and hardware. A few file names (`jarvis.log`, the notes vault folder) still come
+from that project.
 
 **Showing him off?** See [COMMANDS.md](COMMANDS.md) for the best things to say.
 

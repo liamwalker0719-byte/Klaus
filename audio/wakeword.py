@@ -1,5 +1,5 @@
-"""Listens for "Hey Hikari" using openWakeWord (free, runs on the Pi),
-and for just "Hikari" (WAKE_ON_NAME) with a two-step check: a short word said
+"""Listens for "Hey Klaus" using openWakeWord (free, runs on the Pi),
+and for just "Klaus" (WAKE_ON_NAME) with a two-step check: a short word said
 on its own, with a pause before and after, is transcribed locally and wakes
 him only if it was his name. Ordinary talking never gets transcribed."""
 import collections
@@ -43,7 +43,7 @@ def _options():
       and noise that happen to score high don't wake him.
     - Speex noise suppression (Linux/Pi, needs speexdsp-ns).
     - custom_verifier_models: a small model trained on *your* voice
-      (python train_my_voice.py), so other people saying "Hey Hikari" don't."""
+      (python train_my_voice.py), so other people saying "Hey Klaus" don't."""
     models = [config.WAKE_WORD_MODEL] + custom_models()
     opts = {"wakeword_models": models, "inference_framework": "onnx"}
     if config.WAKE_VAD_THRESHOLD:
@@ -58,7 +58,7 @@ def _options():
 
 
 def custom_models():
-    """Trained "Hey Klaus" / "Hey Hikari" models that are actually on disk."""
+    """Trained "Hey Klaus" / "Hey Klaus" models that are actually on disk."""
     return [p for p in (getattr(config, "CUSTOM_WAKE_WORDS", None) or []) if p and os.path.exists(p)]
 
 
@@ -69,7 +69,7 @@ def _load():
     except Exception as e:
         if not custom_models():
             raise
-        # A broken "Hey Klaus"/"Hey Hikari" file must never stop him waking.
+        # A broken "Hey Klaus"/"Hey Klaus" file must never stop him waking.
         print(f"[wake] couldn't load your own wake word models ({type(e).__name__}: {e}); "
               f"using {config.WAKE_WORD_MODEL} and his name only")
         config.CUSTOM_WAKE_WORDS = []
@@ -90,10 +90,10 @@ startup.mark("wake word loaded", _t_load)
 
 
 # "Third person in the room" (off by default, config.ROOM_CONTEXT): keep the
-# last minute of sound heard while waiting, in memory only, so "Hikari, what
+# last minute of sound heard while waiting, in memory only, so "Klaus, what
 # do you think?" can use what was just being discussed. Idea from isair/jarvis.
 _room = collections.deque(maxlen=max(1, int(getattr(config, "ROOM_CONTEXT_SECONDS", 60) * 16000 / CHUNK)))
-WAKE_TAIL_CHUNKS = 20  # ~1.6 s: the "Hey Hikari" itself, left out
+WAKE_TAIL_CHUNKS = 20  # ~1.6 s: the "Hey Klaus" itself, left out
 
 
 def take_room_audio():
@@ -105,8 +105,7 @@ def take_room_audio():
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
-EN_NAMES = (r"(?:klaus|claus|klause|klouse|close|clause|jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|"
-            r"ikari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+EN_NAMES = (r"(?:klaus|claus|klause|klouse|close|clause|jarvis|jervis|jarvas|javis|jarvi|jarves)")
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi)[ ,]+)?(" + EN_NAMES + r")$")
 
 
@@ -122,7 +121,7 @@ def is_name(text: str) -> bool:
 
 class NameSpotter:
     """Finds short words said on their own (pause, a word, pause), the shape of
-    someone calling "Hikari". Feed it every 80 ms chunk; it returns that
+    someone calling "Klaus". Feed it every 80 ms chunk; it returns that
     word's audio (int16) when one ends, else None."""
     def __init__(self):
         sec = 16000 / CHUNK  # chunks per second
@@ -214,15 +213,15 @@ def wait_for_wake_word(stream, poll=None):
 
 
 def watch_for_interrupt(stream, stop_event, on_wake):
-    """While Hikari is talking: listen for "Hey Hikari" and call on_wake() if heard.
+    """While Klaus is talking: listen for "Hey Klaus" and call on_wake() if heard.
     Uses a stricter threshold than normal, because the mic also picks up
-    Hikari's own voice from the speaker. Returns when stop_event is set."""
+    Klaus's own voice from the speaker. Returns when stop_event is set."""
     _model.reset()
     hits = 0
-    # Just "Hikari" (said on its own) cuts in too, the way you'd say someone's name.
+    # Just "Klaus" (said on its own) cuts in too, the way you'd say someone's name.
     spotter = NameSpotter() if config.WAKE_ON_NAME and getattr(config, "BARGE_IN_ON_NAME", True) else None
     if spotter is not None:
-        # "Hikari" takes about half a second; his own phrases ("Certainly, sir.")
+        # "Klaus" takes about half a second; his own phrases ("Certainly, sir.")
         # are longer, so they aren't even checked.
         spotter.max_chunks = min(spotter.max_chunks, max(spotter.min_chunks, int(0.8 * 16000 / CHUNK)))
     while not stop_event.is_set():

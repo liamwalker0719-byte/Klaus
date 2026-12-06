@@ -31,7 +31,7 @@ _HARD = re.compile(
     r"\btrade-?\s*offs?\b|\bevaluate\b|\band\s+also\b|\bthen\b|\bdraft\b|\bwrite\b|\bdesign\b|\bplan\b",
     re.IGNORECASE)
 
-# Things only Claude can do here, because they use one of Hikari's tools or
+# Things only Claude can do here, because they use one of Klaus's tools or
 # need fresh information.
 _NEEDS_TOOL = re.compile(
     r"\b(weather|temperature|rain|snow|forecast|time|today|tonight|tomorrow|yesterday|date|"

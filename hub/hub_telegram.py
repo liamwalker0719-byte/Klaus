@@ -1,7 +1,7 @@
-"""Text Hikari on Telegram while the PC is off: the room hub answers instead.
+"""Text Klaus on Telegram while the PC is off: the room hub answers instead.
 
 Uses the same bot as the PC (TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_IDS, from keys.env or pairing).
-While PC Hikari is up, the PC's bot answers and the hub stays quiet. Telegram lets only one
+While PC Klaus is up, the PC's bot answers and the hub stays quiet. Telegram lets only one
 reader at a time, so if the hub gets "Conflict" it backs off and leaves it to the PC.
 Text and voice notes (heard with Groq Whisper). Runs on Python 3.8 (the Nano)."""
 import time

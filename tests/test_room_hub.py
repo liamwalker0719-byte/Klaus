@@ -200,9 +200,9 @@ def test_no_email_lookup_without_asking_or_a_password():
 
 def test_hub_wakes_on_his_names():
     nano = _nano()
-    for said in ("Hikari.", "Hey Hikari!", "Klaus?", "hey jarvis", "Hey Klaus."):
+    for said in ("Klaus.", "Hey Klaus!", "Klaus?", "hey jarvis", "Hey Klaus."):
         assert nano.is_name(said), said
-    for said in ("You too.", "What's the weather like?", "Hikari what time is it", "Nour?"):
+    for said in ("You too.", "What's the weather like?", "Klaus what time is it", "Nour?"):
         assert not nano.is_name(said), said
 
 
@@ -231,7 +231,7 @@ def test_hub_falls_back_to_the_calendar_links_in_config():
 
 def test_more_ways_his_name_is_heard():
     nano = _nano()
-    for said in ("Kari", "Ykorri?", "Ikori?", "Claus."):
+    for said in ("Klaws", "Klous?", "Klauss", "Claus."):
         assert nano.is_name(said), said
 
 
@@ -287,7 +287,7 @@ def test_skips_chatter_to_someone_else(monkeypatch):
 def test_talking_to_me_rules():
     nano = _nano()
     no = lambda *a: False
-    assert nano.talking_to_me("Hikari, lights off", "Done, sir.", ask=no)
+    assert nano.talking_to_me("Klaus, lights off", "Done, sir.", ask=no)
     assert nano.talking_to_me("yes please", "Shall I play some music?", ask=no)
     assert nano.talking_to_me("and tomorrow?", "It's sunny, sir.", ask=no)
     assert not nano.talking_to_me("you", "Done, sir.", ask=lambda *a: True)
@@ -297,9 +297,9 @@ def test_talking_to_me_rules():
 
 def test_name_at_the_start_of_a_sentence():
     nano = _nano()
-    assert nano.name_then_request("Hikari, turn the lights off.") == "turn the lights off"
-    assert nano.name_then_request("Hikari, Hikari won't move.") == "won't move"
-    assert nano.name_then_request("I'm Kari.") == ""
+    assert nano.name_then_request("Klaus, turn the lights off.") == "turn the lights off"
+    assert nano.name_then_request("Klaus, Klaus won't move.") == "won't move"
+    assert nano.name_then_request("I'm Klaus.") == ""
     assert nano.name_then_request("Klaus") == ""
     assert nano.name_then_request("Klaus, lights off") == "lights off"
     assert nano.name_then_request("there are lumber vessels") is None
@@ -335,7 +335,7 @@ def test_room_music_is_python_38():
 
 def test_shut_off_music_closes_chromium(monkeypatch, tmp_path):
     m, calls = _music(monkeypatch, tmp_path)
-    for said in ("shut off music", "Hikari, stop the music.", "turn off the music please"):
+    for said in ("shut off music", "Klaus, stop the music.", "turn off the music please"):
         calls.clear()
         assert m.handle(said)
         assert ["pkill", "-f", "chromium"] in calls
@@ -349,7 +349,7 @@ def test_music_commands(monkeypatch, tmp_path):
     assert m.handle("play Bohemian Rhapsody by Queen") == "Playing"
     assert m.handle("can you play some music") == "Playing"
     assert played == ["bohemian rhapsody by queen", ("list", "top hits", False)]
-    # Not music: left for the rest of Hikari.
+    # Not music: left for the rest of Klaus.
     for said in ("turn off the lights", "what time is it", "stop", "turn it up", "what is the weather"):
         assert m.handle(said) is None
     monkeypatch.setattr(m, "playing", lambda: True)
@@ -380,8 +380,8 @@ def test_hub_routines(monkeypatch):
     for said, name in (("focus mode", "focus"), ("I'm home", "home"), ("what time is it", None),
                        ("turn off the lights", None)):
         assert nano.which_macro(said) == name
-    assert nano.request_then_name("Good morning, Hikari.") == "good morning"
-    assert nano.request_then_name("hey Hikari") is None
+    assert nano.request_then_name("Good morning, Klaus.") == "good morning"
+    assert nano.request_then_name("hey Klaus") is None
 
 
 def test_pc_status_is_cached(monkeypatch):
@@ -436,11 +436,15 @@ def test_several_commands_at_once(monkeypatch):
 
 def test_misheard_names():
     nano = _nano()
-    for heard in ("Hokari", "Hikaree.", "He kari", "Akari", "Hi Carly"):
+    for heard in ("Klaws", "Kla us.", "Hey Klaas", "Klouse"):
+        assert nano.is_name(heard), heard
+    for heard in ("Hikari", "Hokari"):   # the old name: not his any more
+        assert not nano.is_name(heard), heard
+    for heard in ():
         assert nano.is_name(heard), heard
     for heard in ("Harry", "Sorry", "okay", "car", "turn off the lights"):
         assert not nano.is_name(heard), heard
-    assert nano.name_then_request("Hey Hokari, turn the lights off") == "turn the lights off"
+    assert nano.name_then_request("Hey Klaws, turn the lights off") == "turn the lights off"
 
 
 def test_oled_picture_bytes():
@@ -484,7 +488,7 @@ def test_hub_plays_whole_playlists(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "find", lambda q: (q, "Song " + q[-1]))
     monkeypatch.setattr(m, "_start", lambda url, title: started.append(title) or setattr(m, "_title", title))
     monkeypatch.setattr(m.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: None})())
-    assert m.handle("Hikari, play my gym playlist") == "Playing the gym playlist, sir. 3 songs, starting with Song a."
+    assert m.handle("Klaus, play my gym playlist") == "Playing the gym playlist, sir. 3 songs, starting with Song a."
     monkeypatch.setattr(m, "playing", lambda: True)
     assert m.handle("skip this song") == "Here's Song b, sir."
     assert m.handle("next") == "Here's Song c, sir."
@@ -506,7 +510,7 @@ def test_hub_knows_his_youtube_playlists(monkeypatch, tmp_path):
 
 
 def test_short_command_before_his_name_is_caught():
-    """ "Good morning, Hikari" (about 1.5-3 s) is heard as one phrase, then run as the request."""
+    """ "Good morning, Klaus" (about 1.5-3 s) is heard as one phrase, then run as the request."""
     nano = _nano()
     import numpy as np
     spot = nano.NameSpotter()
@@ -515,7 +519,7 @@ def test_short_command_before_his_name_is_caught():
     for speaking in [False] * 6 + [True] * 35 + [False] * 6:  # 2.8 s of speech between pauses
         got = spot.feed(chunk, speaking) if got is None else got
     assert got is not None
-    assert nano.request_then_name("Good morning, Hikari.") == "good morning"
+    assert nano.request_then_name("Good morning, Klaus.") == "good morning"
     assert nano.WAKE_REPLIES == ("Sir?", "Yes, sir?")
 
 
@@ -877,3 +881,26 @@ def test_pc_off_and_no_free_key_says_so(monkeypatch):
     hub.pc, hub.via_pc = pc, False
     hub.brain = type("B", (), {"keys": lambda self: {}, "think": lambda self, t: None})()
     assert "no free brain key" in hub._remote("explain transistors")
+
+
+@pytest.mark.parametrize("said,found", [("turn off", ("off", None)), ("Turn blue.", ("colour", "blue")),
+                                        ("make it red", ("colour", "red")), ("dim it to 20", ("brightness", 20)),
+                                        ("turn off the music", None), ("what time is it", None)])
+def test_light_follow_ups(said, found):
+    assert _nano().light_follow_up(said) == found
+
+
+def test_turn_blue_just_after_a_light_command(monkeypatch):
+    nano = _nano()
+    ran = []
+    monkeypatch.setattr(nano.govee, "run", lambda found, key=None: ran.append(found) or "Lights done, sir.")
+    monkeypatch.setattr(nano.music, "handle", lambda t: None)
+    monkeypatch.setattr(nano, "fixed_command", lambda *a, **k: None)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.brain = type("B", (), {"keys": lambda self: {}})()
+    hub.voice = type("V", (), {"say": lambda self, t: None})()
+    hub.macro = lambda t: None
+    assert hub._local("turn blue") == (None, False)          # nothing about lights before: not the lights
+    assert hub._local("turn the lights on")[1]
+    assert hub._local("turn blue") == ("Lights done, sir.", True)
+    assert ran == [("on", None), ("colour", "blue")]

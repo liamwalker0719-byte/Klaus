@@ -378,7 +378,7 @@ def close_app(a):
         return whiteboard.whiteboard_step({"action": "close"})
     if not IS_WINDOWS:
         return "I can only close apps on Windows."
-    if re.fullmatch(r"(?:klaus|jarvis|hikari|yourself|you)", name):
+    if re.fullmatch(r"(?:klaus|jarvis|yourself|you)", name):
         return "To turn me off, say \"shut down\"."
     windows = _windows()
     hits = _app_windows(name, windows)

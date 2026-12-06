@@ -1,4 +1,5 @@
 """Govee light: plain commands parse with no model, and LAN beats the cloud."""
+import pytest
 import importlib.util
 import json
 import os
@@ -216,3 +217,16 @@ def test_light_tool_passes_target(monkeypatch):
                         seen.update(action=action, value=value, target=target) or "ok")
     tool.SKILLS[0]["run"]({"action": "off", "target": "ceiling"})
     assert seen == {"action": "off", "value": None, "target": "ceiling"}
+
+
+@pytest.mark.parametrize("said, found", [
+    ("turn the lights on and make them purple", ("colour", "purple")),
+    ("lights on and purple", ("colour", "purple")),
+    ("turn the lights on and dim them to 30", ("brightness", 30)),
+    ("turn the lights on and then purple", ("colour", "purple")),
+    ("lights on and play some music", None),     # two different things: the brain does both
+    ("lights off and purple", None),
+    ("purple and 50%", None),
+])
+def test_on_and_a_colour_is_one_command(said, found):
+    assert govee.parse(said) == found

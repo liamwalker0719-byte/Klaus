@@ -35,6 +35,9 @@ SCAN_GROUP = ("239.255.255.250", 4001)
 LISTEN_PORT = 4002
 CONTROL_PORT = 4003
 CLOUD = "https://openapi.api.govee.com/router/api/v1"
+# Govee's older API, same key. Older strips (his H6142) take colour from it: the newer API
+# answers "success" to colorRgb but the strip ignores it (power and brightness are fine).
+LEGACY = "https://developer-api.govee.com/v1/devices/control"
 COLOURS = {
     "red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "yellow": (255, 200, 0),
     "orange": (255, 110, 0), "purple": (140, 0, 255), "violet": (140, 0, 255), "pink": (255, 60, 150),
@@ -192,6 +195,27 @@ def cloud_send(key, kind, instance, value, dev=None):
     return out.get("code") == 200
 
 
+def legacy_send(key, name, value, dev):
+    """A command through the older API ("color" {"r","g","b"} or "colorTem" kelvin). True if taken."""
+    body = json.dumps({"device": dev["device"], "model": dev["sku"], "cmd": {"name": name, "value": value}})
+    req = urllib.request.Request(LEGACY, data=body.encode(), method="PUT",
+                                 headers={"Govee-API-Key": key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        return json.loads(r.read().decode()).get("code") == 200
+
+
+def _legacy(action, value):
+    """The older API's command for a colour or white, else None."""
+    if action == "colour" and value in WHITES:
+        return _legacy("kelvin", WHITES[value])
+    if action == "colour" and value in COLOURS:
+        r, g, b = COLOURS[value]
+        return "color", {"r": r, "g": g, "b": b}
+    if action == "kelvin":
+        return "colorTem", max(2000, min(9000, int(value)))
+    return None
+
+
 # ---------- all the lights, and picking some by name ----------
 
 ALL_WORDS = ("", "all", "every", "everything", "lights", "light", "all lights", "all the lights")
@@ -339,8 +363,17 @@ def control(action, value=None, key=None, target=None):
             ok += 1
             continue
         if key and light.get("device"):
+            dev = {"sku": light["sku"], "device": light["device"]}
+            old = _legacy(action, value)
+            if old:   # colour: the older API first (the newer one says "success" but older strips ignore it)
+                try:
+                    cloud_send(key, "on_off", "powerSwitch", 1, dev=dev)   # a colour also means "on"
+                    if legacy_send(key, *old, dev=dev):
+                        ok += 1
+                        continue
+                except Exception as e:
+                    _log("older cloud API failed:", e)
             try:
-                dev = {"sku": light["sku"], "device": light["device"]}
                 if cloud_send(key, *cloud, dev=dev):
                     if action in ("brightness", "colour", "kelvin"):
                         cloud_send(key, "on_off", "powerSwitch", 1, dev=dev)

@@ -56,9 +56,27 @@ def test_cloud_fallback(monkeypatch):
     _lights(monkeypatch, dict(BULB, ip=None))
     calls = []
     monkeypatch.setattr(govee, "cloud_send", lambda key, *a, dev=None: calls.append((a, dev)) or True)
+    monkeypatch.setattr(govee, "legacy_send", lambda key, *a, dev=None: False)   # a light the older API doesn't know
     assert govee.control("colour", "red", key="k") == "Light set to red, sir."
     dev = {"sku": "H6008", "device": BULB["device"]}
-    assert calls == [(("color_setting", "colorRgb", 0xFF0000), dev), (("on_off", "powerSwitch", 1), dev)]
+    assert calls == [(("on_off", "powerSwitch", 1), dev),
+                     (("color_setting", "colorRgb", 0xFF0000), dev), (("on_off", "powerSwitch", 1), dev)]
+
+
+def test_colour_through_the_older_api(monkeypatch):
+    """His H6142: the newer API says "success" to a colour and the strip ignores it; the older one works."""
+    _lights(monkeypatch, dict(STRIP, ip=None))
+    new, old = [], []
+    monkeypatch.setattr(govee, "cloud_send", lambda key, *a, dev=None: new.append(a) or True)
+    monkeypatch.setattr(govee, "legacy_send", lambda key, *a, dev=None: old.append(a) or True)
+    assert govee.control("colour", "purple", key="k").endswith("set to purple, sir.")
+    assert old == [("color", {"r": 140, "g": 0, "b": 255})] and new == [("on_off", "powerSwitch", 1)]
+    old.clear(), new.clear()
+    assert govee.control("colour", "warm white", key="k").endswith("set to warm white, sir.")
+    assert old == [("colorTem", 2700)]
+    old.clear(), new.clear()
+    govee.control("off", key="k")
+    assert old == [] and new == [("on_off", "powerSwitch", 0)]    # power still goes the newer way
 
 
 def test_no_light_found(monkeypatch):

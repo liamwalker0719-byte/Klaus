@@ -1,6 +1,6 @@
-# Hikari: commands worth showing off
+# Klaus: commands worth showing off
 
-Say "Hey Hikari" first (he answers "Yes, sir?"), then one of these. The best demos come first in each section.
+Say "Hey Klaus" first (he answers "Yes, sir?"), then one of these. The best demos come first in each section.
 Ones marked **(offline)** need no AI model and no internet.
 
 ## Top 10 demos
@@ -52,7 +52,7 @@ Ones marked **(offline)** need no AI model and no internet.
 
 ## Everyday
 
-- "Good morning, Hikari": weather, calendar, reminders and headlines.
+- "Good morning, Klaus": weather, calendar, reminders and headlines.
 - "Set a 10 minute tea timer", "wake me at 7:30", "remind me to call Mona in 20 minutes". **(offline)**
 - "Remind me to email the prof when I get back to my PC": says it when you return.
 - "What's on today?", "put dentist on Thursday at 3:30": iCloud calendar.
@@ -68,13 +68,13 @@ Ones marked **(offline)** need no AI model and no internet.
 - "Be more casual" / "keep it brief" / "call me boss" / "talk a bit faster".
 - "Let me hear the George voice", then "use that one offline".
 - "Remember that my sister is called Mona" / "forget that".
-- Say "Hey Hikari" while he's talking to cut him off.
+- Say "Hey Klaus" while he's talking to cut him off.
 
 ## Room hub (Jetson Nano)
 
-- "Hey Hikari" in your room: the PC Hikari answers if the PC is on, free cloud brains if not, and time/timers/lights with no internet.
+- "Hey Klaus" in your room: the PC Klaus answers if the PC is on, free cloud brains if not, and time/timers/lights with no internet.
 - "Lights off" from bed. **(offline)**
 
 ## From your phone
 
-- Text or voice-note the Telegram bot: same Hikari, from anywhere.
+- Text or voice-note the Telegram bot: same Klaus, from anywhere.

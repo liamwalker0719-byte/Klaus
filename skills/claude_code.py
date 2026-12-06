@@ -1,24 +1,24 @@
-"""Hand coding jobs to Claude Code by voice: "Hikari, ask Claude Code to fix the timer bug".
+"""Hand coding jobs to Claude Code by voice: "Klaus, ask Claude Code to fix the timer bug".
 
 Idea from OpenLive (github.com/katipally/openlive, Apache-2.0), which
 voice-drives coding agents. Runs the `claude` command line in print mode
 (`claude -p`) inside one of the folders in CLAUDE_CODE_PROJECTS, in the
-background. When it finishes Hikari says a short summary, and the full answer
+background. When it finishes Klaus says a short summary, and the full answer
 goes to Telegram if the bot is set up.
 
-Like email replies, a task only starts after Hikari has read it back and you
+Like email replies, a task only starts after Klaus has read it back and you
 said yes in a later turn. Needs Claude Code installed and signed in
 (docs.claude.com/claude-code).
 
 "Build me a pomodoro timer app" makes a new folder in Documents/Jarvis apps
 and has Claude Code build a small app or web page there (one index.html when
-it can, so it just opens in the browser). When it's done Hikari opens it, and
+it can, so it just opens in the browser). When it's done Klaus opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
 later.
 
 "Think hard about ..." sends one hard question to Claude Code too (think_hard):
 no files, no tools, just his Claude plan's brain instead of the free ones. Same
-rule as everything paid: Hikari asks first and only runs it on a yes in a later
+rule as everything paid: Klaus asks first and only runs it on a yes in a later
 turn (unless he turned "Ask before using paid AI" off). The room hub gets it
 for free: when the PC is on, the hub hands his words to the PC anyway."""
 import json
@@ -431,7 +431,7 @@ SKILLS = [
         "name": "plan_claude_code_task",
         "description": (
             "Prepare a coding job for Claude Code (an AI coding agent) in one of his project folders, "
-            "e.g. 'ask Claude Code to fix the timer bug in Hikari'. A project name he doesn't have yet makes a "
+            "e.g. 'ask Claude Code to fix the timer bug in Klaus'. A project name he doesn't have yet makes a "
             "new folder for it (same as plan_new_app). Step 1 of 2: this only prepares it."
         ),
         "parameters": {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Part · Hikari 3D viewer</title>
+<title>Part · Klaus 3D viewer</title>
 <style>
   :root { --c: #b44dff; --c2: #ffc94d; --hot: #ff3df0; --bg: #06020a; }
   html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 40%, #1c0630 0%, #0b0414 55%, #030106 100%);
@@ -44,7 +44,7 @@
 <canvas id="gl"></canvas>
 <div class="scan"></div>
 <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
-<div id="head" class="hud"><div class="tag">HIKARI // FABRICATION</div><div class="name" id="name">No part loaded</div></div>
+<div id="head" class="hud"><div class="tag">KLAUS // FABRICATION</div><div class="name" id="name">No part loaded</div></div>
 <div id="clock" class="hud"></div>
 <div id="msg" class="hud"></div>
 <div id="hint" class="hud">DRAG ROTATE · RIGHT-DRAG PAN · SCROLL ZOOM · DOUBLE-CLICK RESET</div>
@@ -340,12 +340,12 @@ async function poll() {
     const info = await (await fetch("/info.json", {cache: "no-store"})).json();
     if (info.version !== version) {
       version = info.version; partName = info.name || "Part";
-      document.title = `${partName} · Hikari 3D viewer`;
+      document.title = `${partName} · Klaus 3D viewer`;
       $("name").textContent = partName;
       $("bScad").style.display = info.openscad ? "" : "none";
       if (info.has_model) await load(info.version);
     }
-  } catch (e) { /* Hikari restarting: try again */ }
+  } catch (e) { /* Klaus restarting: try again */ }
   setTimeout(poll, 1000);
 }
 async function load(v) {
@@ -376,7 +376,7 @@ async function post(path) {
     const r = await (await fetch(path, {method: "POST"})).json();
     $("msg").textContent = r.message || "";
     setTimeout(() => { $("msg").textContent = ""; }, 4000);
-  } catch (e) { $("msg").textContent = "HIKARI ISN'T ANSWERING"; }
+  } catch (e) { $("msg").textContent = "KLAUS ISN'T ANSWERING"; }
 }
 $("bScad").onclick = () => post("/openscad");
 $("bFolder").onclick = () => post("/folder");

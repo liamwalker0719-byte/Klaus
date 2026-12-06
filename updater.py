@@ -1,7 +1,7 @@
-"""Hikari keeps himself up to date from GitHub releases, and rolls back a bad one.
+"""Klaus keeps himself up to date from GitHub releases, and rolls back a bad one.
 
 Every merge to main that passes the tests becomes a release (a "v..." tag, see
-.github/workflows/release.yml). When Hikari starts (the PC, gui.py / main.py)
+.github/workflows/release.yml). When Klaus starts (the PC, gui.py / main.py)
 or the room hub starts and every night at 3 (hub/nano_hub.py):
 
   1. git fetch, find the newest release tag on origin/main.
@@ -11,7 +11,7 @@ or the room hub starts and every night at 3 (hub/nano_hub.py):
   3. If the new version then stops twice before it has run for a minute,
      go back to the previous version, skip that release, and say so.
 
-Only on the main branch of a git checkout; HIKARI_NO_UPDATE=1 turns it off.
+Only on the main branch of a git checkout; KLAUS_NO_UPDATE=1 turns it off.
 Your memory/, .env and settings are not in git, so updates never touch them.
 Kept to Python 3.8 and the standard library: the Nano runs this too.
 """
@@ -93,7 +93,7 @@ def update(state, pip=True) -> str:
         return ""
     old_req = _file_hash("requirements.txt")
     stashed = bool(git("status", "--porcelain", "--untracked-files=no"))
-    if stashed and git("stash", "push", "--quiet", "-m", "hikari-update") is None:
+    if stashed and git("stash", "push", "--quiet", "-m", "klaus-update") is None:
         return ""
     moved = git("merge", "--ff-only", "--quiet", target) is not None
     note = ""
@@ -149,7 +149,7 @@ def _healthy_later(path):
 
 def on_start(path=PC_STATE, pip=True, check=True):
     """Call first thing at launch. May restart the program (after an update or a rollback)."""
-    if os.environ.get("HIKARI_NO_UPDATE") or not os.path.isdir(os.path.join(HERE, ".git")):
+    if os.environ.get("KLAUS_NO_UPDATE") or not os.path.isdir(os.path.join(HERE, ".git")):
         return
     state = load(path)
     head = git("rev-parse", "HEAD")
@@ -206,14 +206,14 @@ def roll_back_now(a=None) -> str:
 
 SKILLS = [
     {
-        "name": "update_hikari",
-        "description": "Update Hikari (yourself) to the newest release from GitHub now. Use for 'update yourself', 'check for updates'.",
+        "name": "update_klaus",
+        "description": "Update Klaus (yourself) to the newest release from GitHub now. Use for 'update yourself', 'check for updates'.",
         "parameters": {"type": "object", "properties": {}},
         "run": update_now,
     },
     {
         "name": "roll_back_update",
-        "description": "Go back to Hikari's previous version after an update. Use for 'roll back', 'undo the update'.",
+        "description": "Go back to Klaus's previous version after an update. Use for 'roll back', 'undo the update'.",
         "parameters": {"type": "object", "properties": {}},
         "run": roll_back_now,
     },

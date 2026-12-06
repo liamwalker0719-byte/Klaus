@@ -8,7 +8,7 @@ from brain import llm, offline
 
 @pytest.mark.parametrize("text", ["Update yourself", "update yourself please", "Check for updates"])
 def test_update_is_a_quick_command(text):
-    assert offline._command(offline._clean(text)) == ("update_hikari", {})
+    assert offline._command(offline._clean(text)) == ("update_klaus", {})
 
 
 def test_update_my_calendar_is_not(text="update my calendar"):

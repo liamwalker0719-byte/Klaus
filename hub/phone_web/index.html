@@ -140,7 +140,7 @@
       color: var(--muted);
     }
 
-    .msg.hikari {
+    .msg.klaus {
       align-self: flex-start;
       padding-left: 10px;
       border-left: 1px solid var(--glow);
@@ -297,7 +297,10 @@
 
   <script>
     (function () {
-      var TOKEN_KEY = "hikari_phone_token";
+      var TOKEN_KEY = "klaus_phone_token";
+      if (!localStorage.getItem(TOKEN_KEY) && localStorage.getItem("hikari_phone_token")) {   // saved before the rename
+        localStorage.setItem(TOKEN_KEY, localStorage.getItem("hikari_phone_token"));
+      }
       var orbWrap = document.getElementById("orbWrap");
       var statusText = document.getElementById("statusText");
       var chatLog = document.getElementById("chatLog");
@@ -449,7 +452,7 @@
           .then(function (data) {
             if (!data) return;
             var reply = (data.reply !== undefined && data.reply !== null) ? String(data.reply) : "Done, sir.";
-            appendMessage("hikari", reply);
+            appendMessage("klaus", reply);
             speakReply(reply);
           })
           .catch(function (err) {

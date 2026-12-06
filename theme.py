@@ -1,4 +1,4 @@
-"""Hikari's look, shared by every window (orb, panel, Settings, whiteboard,
+"""Klaus's look, shared by every window (orb, panel, Settings, whiteboard,
 HUD) and copied into the phone app's CSS: near-black, a violet glow ramp
 built on ziad's colour (148, 0, 211 = #9400d3) with gold as the accent
 (gold sits opposite violet on the colour wheel, so it pops), thin HUD lines

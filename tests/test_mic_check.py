@@ -1,4 +1,4 @@
-"""Dec 1-2: the default mic sent only zeros ('background noise 0') and Hikari couldn't hear him."""
+"""Dec 1-2: the default mic sent only zeros ('background noise 0') and Klaus couldn't hear him."""
 import config
 from audio import recorder
 

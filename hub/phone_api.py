@@ -7,7 +7,7 @@ else to the free brains: the same path as talking to it in the room.
   GET  /                  home-screen web app (index.html)
   GET  /manifest.json     web app manifest
   GET  /icon.svg          home-screen icon
-  GET  /ping              {"hikari": true}
+  GET  /ping              {"klaus": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
   POST /pc-alive          PC Klaus's heartbeat every 15 s (header X-Hub-Token: the pairing token)
@@ -110,7 +110,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
                 return
             path = self.path.partition("?")[0]
             if path == "/ping":
-                return self._send({"hikari": True})
+                return self._send({"klaus": True})
             if path == "/live":  # right-now status for stats.html, polled every few seconds
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)

@@ -135,7 +135,7 @@ def test_hub_transcript_yes_runs_the_question_he_was_asked(monkeypatch, tmp_path
     plan = skills.route(said)
     assert plan["direct"] == [("think_hard", {"question": said})] and "think_hard" in plan["exclude"]
     assert "Not sent yet" in skills.run(*plan["direct"][0])
-    claude_code._think = None          # PC Hikari restarted for an update in between: still waiting
+    claude_code._think = None          # PC Klaus restarted for an update in between: still waiting
     monkeypatch.setattr(skills, "turn", skills.turn + 1)
     for yes in ("Yes, please.", "go ahead"):
         plan = skills.route(yes)
@@ -201,12 +201,12 @@ def test_hub_says_pc_is_off_when_asked_to_think_hard():
     import importlib, sys, os
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hub"))
     nano_hub = importlib.import_module("nano_hub")
-    assert nano_hub.THINK_HARD.search("hikari think hard about my essay")
+    assert nano_hub.THINK_HARD.search("klaus think hard about my essay")
 
 
 def test_think_hard_is_routed_not_left_to_the_model(monkeypatch, tmp_path):
     think_setup(monkeypatch, tmp_path)
-    for words in ("hikari can you ask claude which is better", "think really hard: is P = NP"):
+    for words in ("klaus can you ask claude which is better", "think really hard: is P = NP"):
         assert any(n == "think_hard" for n, _ in skills.route(words)["direct"])
     assert not any(n == "think_hard" for n, _ in skills.route("yes")["direct"])   # nothing waiting
 

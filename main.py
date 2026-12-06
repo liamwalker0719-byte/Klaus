@@ -1,4 +1,4 @@
-"""HIKARI - Phase 1: wake word -> listen -> think -> speak."""
+"""KLAUS - Phase 1: wake word -> listen -> think -> speak."""
 if __name__ == "__main__":  # newest release first (may restart); see updater.py
     import updater
     updater.on_start()
@@ -55,15 +55,15 @@ watch_for_interrupt = None
 if config.MODE == "wake":
     from audio.wakeword import wait_for_wake_word, watch_for_interrupt
 
-# After trimming filler words ("okay", "please", "Hikari"...) from both ends,
+# After trimming filler words ("okay", "please", "Klaus"...) from both ends,
 # the whole sentence has to be one of these, so "don't shut down the PC"
-# doesn't turn Hikari off. Anything else ("that's all for today, go to sleep")
+# doesn't turn Klaus off. Anything else ("that's all for today, go to sleep")
 # is left to Claude, which can call the shut_down tool.
 EXIT_PHRASES = {
     "goodbye", "bye", "good bye", "shut down", "shutdown", "power down",
     "power off", "turn off", "go to sleep",
 }
-FILLER = {"okay", "ok", "please", "now", "alright", "hey", "jarvis", "hikari", "klaus", "you", "can",
+FILLER = {"okay", "ok", "please", "now", "alright", "hey", "jarvis", "klaus", "you", "can",
           "then", "so", "well", "thanks", "thank", "right", "just", "yes", "yeah", "and"}
 # Said after a reply without the wake word, these just end the conversation
 # quietly ("I understand" to someone else used to get a reply, or worse).
@@ -76,7 +76,7 @@ ACKNOWLEDGEMENTS = {
 ANSWERS = {"yes", "no", "yeah", "yep", "nope", "sure", "ok", "okay", "do it", "go ahead", "send it",
            "yes please", "no thanks", "yes send it", "please do", "alright", "fine", "right"}
 ANSWER_NOTE = "[He's answering the question you just asked him.]\n"
-last_ignored = False  # the last follow-up wasn't meant for Hikari
+last_ignored = False  # the last follow-up wasn't meant for Klaus
 # His last spoken sentence was a question ("Shall I send it?"), so a bare
 # "yes" or "no" straight after is an answer, not the end of the chat.
 asked_question = False
@@ -91,7 +91,7 @@ def followup_options(followup: bool) -> dict:
 
 
 def is_acknowledgement(said: str) -> bool:
-    words = [w for w in said.split() if w not in ("jarvis", "hikari", "klaus", "sir")]
+    words = [w for w in said.split() if w not in ("jarvis", "klaus", "sir")]
     return not words or " ".join(words) in ACKNOWLEDGEMENTS
 
 
@@ -109,12 +109,12 @@ FINAL_CLOSERS = {"that's everything", "that's all", "that's it", "that is all", 
                  "nothing else", "no thanks", "no thank you", "i'm good", "im good", "i'm done", "all good",
                  "it's okay", "it's ok", "it's fine", "we're good", "i'm all set", "all set", "never mind",
                  "nevermind", "bye", "goodbye", "see you", "see ya", "that's all for now", "no that's it"}
-CLOSE_WORDS = {"jarvis", "hikari", "klaus", "sir", "ok", "okay", "alright", "cool", "great", "perfect", "that's", "for", "now",
+CLOSE_WORDS = {"jarvis", "klaus", "sir", "ok", "okay", "alright", "cool", "great", "perfect", "that's", "for", "now",
                "then", "so", "yeah", "no", "awesome", "nice", "good"}
 
 
 def is_closer(said: str) -> bool:
-    """ "Thanks", "that's all for now", "okay that's it Hikari": the conversation is over."""
+    """ "Thanks", "that's all for now", "okay that's it Klaus": the conversation is over."""
     if said in CLOSERS:
         return True
     text, found = f" {said} ", False
@@ -130,7 +130,7 @@ def sign_off(said: str) -> str:
 
 def conversation_seconds() -> float:
     """How long he can stay quiet before the conversation ends (wake word needed
-    again). Longer straight after Hikari asked him something."""
+    again). Longer straight after Klaus asked him something."""
     secs = float(config.FOLLOWUP_SECONDS)
     if secs <= 0:
         return 0.0
@@ -139,7 +139,7 @@ def conversation_seconds() -> float:
 
 def followup_action(said: str, answering: bool, addressed: bool = False) -> str:
     """What to do with words heard mid-conversation (no wake word):
-    'answer' (think and reply), 'name' (just "Hikari": chime and listen),
+    'answer' (think and reply), 'name' (just "Klaus": chime and listen),
     'close' (he's done: sign off) or 'quiet' ("ok", "cool": keep listening, say nothing)."""
     if is_just_name(said):
         return "name"
@@ -159,20 +159,20 @@ RESET_PHRASES = {"new conversation", "start over", "start a new conversation"}
 
 # His name as Whisper sometimes hears it ("Travis", "Jervis").
 NAME_WORDS = (r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|jarvus|travis|charvis|garvis|"
-              r"klaus|claus|klause|klouse|hikari|hikary|hikkari|hekari)")
+              r"klaus|claus|klause|klouse)")
 _LEAD = r"(?:(?:hey|hi|ok|okay|yo|oi|uh|um+|uhm|erm|so|oh|and|alright|right|well)\W+)*"
 # "Travis is coming over" is about someone else: a misheard name only counts
 # when it isn't followed by what you'd say about a person.
 _ABOUT = r"(?!\s+(?:is|was|said|says|and|has|had|will|told|wants|'s)\b)(?!'s)"
 _NAME_START = re.compile(r"^\W*" + _LEAD + r"(?:jarvis\b(?!'s)|" + NAME_WORDS + r"\b" + _ABOUT + r")[\s,.!?;:-]*", re.I)
 _NAME_END = re.compile(r"[\s,]+" + NAME_WORDS + r"(?=\W*$)", re.I)
-_NAME_ANY = re.compile(r"\b(?:jarvis|hikari|klaus)\b", re.I)
+_NAME_ANY = re.compile(r"\b(?:jarvis|klaus)\b", re.I)
 
 
 def strip_name(text: str):
     """(addressed, rest): his name taken off the front or end of what was said.
-    People say the name of whoever they're talking to all the time ("Hikari,
-    and what about Friday?", "what do you think, Hikari?"); it means "this is
+    People say the name of whoever they're talking to all the time ("Klaus,
+    and what about Friday?", "what do you think, Klaus?"); it means "this is
     for you", never "start over". rest is "" when it was only the name."""
     text = (text or "").strip()
     rest = _NAME_START.sub("", text, count=1)
@@ -189,7 +189,7 @@ def strip_name(text: str):
 
 
 def is_just_name(said: str) -> bool:
-    """ "Hikari", "hey Hikari" or "uh, Hikari" on its own: he's calling for attention."""
+    """ "Klaus", "hey Klaus" or "uh, Klaus" on its own: he's calling for attention."""
     addressed, rest = strip_name(said)
     return addressed and (not rest or normalize(rest) in {"sir", "you there", "are you there"})
 
@@ -239,7 +239,7 @@ def tell_task_result(note, stream) -> bool:
 def respond(text: str, t_heard: float = None, stream=None, followup: bool = False, note: str = "") -> bool:
     """Think and speak at the same time: while one sentence plays, the next
     is already being written by Claude and turned into audio.
-    If barge-in is on, "Hey Hikari" while he's talking cuts him off.
+    If barge-in is on, "Hey Klaus" while he's talking cuts him off.
     followup=True: heard without the wake word, so stay quiet if it wasn't
     meant for him (sets last_ignored).
     Returns True if he was interrupted."""
@@ -287,7 +287,7 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
             skills.set_progress_handler(None)
             put(None)
 
-    # Listen for "Hey Hikari" while he talks.
+    # Listen for "Hey Klaus" while he talks.
     stop_watch = threading.Event()
     watcher = None
     if stream is not None and watch_for_interrupt and config.MODE == "wake" and config.BARGE_IN:
@@ -367,7 +367,7 @@ def say(text: str):
 
 
 def wait_for_trigger(stream):
-    """Block until you say "Hey Hikari", press Talk, or type a message.
+    """Block until you say "Hey Klaus", press Talk, or type a message.
     Returns ("wake", None), ("talk", None) or ("text", message)."""
     ui_events.emit("status", "idle")
     ducking.restore()  # conversation over: music back up
@@ -392,7 +392,7 @@ def _token_summary():
 
 
 def _start_extras():
-    """The parts that don't need to be ready for the first "Hey Hikari": started
+    """The parts that don't need to be ready for the first "Hey Klaus": started
     in the background once he's online, each timed in the log."""
     for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
                         ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
@@ -446,8 +446,8 @@ def main():
         need_wake = True
         room = None
         conv_until = 0.0  # in a conversation until then: no wake word needed
-        already_woken = False  # you said "Hey Hikari" (or pressed Stop) to interrupt him
-        named_last = False     # he just said "Hikari" and paused: the rest is coming
+        already_woken = False  # you said "Hey Klaus" (or pressed Stop) to interrupt him
+        named_last = False     # he just said "Klaus" and paused: the rest is coming
         while True:
             typed = None
             if need_wake:
@@ -503,7 +503,7 @@ def main():
                     continue
 
             # Pause the mic while we transcribe, think and speak, so stale
-            # audio (and Hikari's own voice) doesn't pile up in the buffer.
+            # audio (and Klaus's own voice) doesn't pile up in the buffer.
             stream.stop()
             t_heard = time.perf_counter()
 
@@ -516,7 +516,7 @@ def main():
                 if typed is None and len(audio):
                     print("[heard sound but couldn't make out words]")
                     if need_wake:
-                        # He woke Hikari and said something: don't just drop it.
+                        # He woke Klaus and said something: don't just drop it.
                         say("Sorry, sir, I didn't catch that.")
                         conv_until = time.time() + conversation_seconds()
                     need_wake = conv_until <= time.time() or config.FOLLOWUP_SECONDS <= 0
@@ -528,7 +528,7 @@ def main():
             ui_events.emit("you", text)
 
             in_conversation = (not need_wake or named_last) and typed is None
-            # His name at the start or end ("Hikari, and Friday?") just means
+            # His name at the start or end ("Klaus, and Friday?") just means
             # "this is for you": same conversation, same context, never a restart.
             addressed, rest = strip_name(text) if typed is None else (False, text)
             if addressed and not rest:

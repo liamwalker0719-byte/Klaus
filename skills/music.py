@@ -1,6 +1,6 @@
 """Play a song, artist, album or playlist by name in the Apple Music app.
 
-Apple Music for Windows has no API to start a track, so Hikari opens the app
+Apple Music for Windows has no API to start a track, so Klaus opens the app
 and first drives it through its buttons' names (UI Automation, no screenshots).
 If that can't find the song, it falls back to screen control (use_computer),
 which needs Claude and takes several seconds. Pause/skip/volume use the media
@@ -110,9 +110,9 @@ def answer_offer(text: str):
 
 
 _NAMED = re.compile(
-    r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|hikari|klaus)\W*)?(?:(?:can|could|would|will) you |please |i (?:want|need) (?:you )?to |"
+    r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|klaus)\W*)?(?:(?:can|could|would|will) you |please |i (?:want|need) (?:you )?to |"
     r"i wanna |let'?s |go ahead and |just )?(?:play|put on|start|throw on|blast|shuffle)(?: me| us)? (?:my |the |our )?"
-    r"(.+?)(?: play ?list)(?: on (?:apple music|youtube))?(?: (?:please|now|jarvis|hikari))*\W*$", re.I)
+    r"(.+?)(?: play ?list)(?: on (?:apple music|youtube))?(?: (?:please|now|jarvis|klaus))*\W*$", re.I)
 
 
 def playlist_request(text: str):

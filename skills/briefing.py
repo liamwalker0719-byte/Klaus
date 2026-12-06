@@ -1,6 +1,6 @@
 """Morning briefing: weather, today's calendar, reminders and a few headlines.
 
-Hikari gives it on your first hello of the day ("good morning", "hey Hikari,
+Klaus gives it on your first hello of the day ("good morning", "hey Klaus,
 hi"...), and any time you ask for it ("brief me", "what's my day look like").
 """
 import re
@@ -11,9 +11,9 @@ from brain import memory
 
 FILE = "briefing.json"
 GREETING = re.compile(
-    r"^(?:hey |hi |hello |ok |okay )?(?:(?:jarvis|hikari|klaus)[ ,]*)?"
+    r"^(?:hey |hi |hello |ok |okay )?(?:(?:jarvis|klaus)[ ,]*)?"
     r"(good (morning|afternoon|evening|day)|morning|hi|hello|hey|hiya|yo|what'?s up|sup|howdy)"
-    r"(?: there)?(?: jarvis| hikari| klaus| sir)?$")
+    r"(?: there)?(?: jarvis| klaus| sir)?$")
 
 
 def _section(name, fn):

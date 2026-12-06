@@ -81,14 +81,14 @@ def test_name_wakes_him(ww, monkeypatch):
 
 
 @pytest.mark.parametrize("text,named", [
-    ("Klaus.", True), ("Hey Klaus?", True), ("Hikari!", True), ("Hey Hikari.", True), ("Jarvis", True),
+    ("Klaus.", True), ("Hey Klaus?", True), ("Klaus!", True), ("Hey Klaus.", True), ("Jarvis", True),
     ("Klaus, what time is it?", False), ("Nour.", False),
 ])
 def test_his_names(ww, text, named):
     assert ww.is_name(text) is named
 
 
-@pytest.mark.parametrize("text", ["Hi Kari.", "Ikari?", "Hi, Carrie.", "Claus.", "Clause?"])
+@pytest.mark.parametrize("text", ["Klause.", "Klouse?", "Claus.", "Clause?"])
 def test_common_mishearings_of_his_names(ww, text):
     assert ww.is_name(text)
 
@@ -101,8 +101,8 @@ def test_name_check_reads_english_with_his_names_as_hint(monkeypatch):
     class Model:
         def transcribe(self, audio, **k):
             seen.update(k)
-            return iter([types.SimpleNamespace(text="Hikari?")]), None
+            return iter([types.SimpleNamespace(text="Klaus?")]), None
     monkeypatch.setattr(stt, "_model", Model())
     stt._ready.set()
-    assert stt.transcribe(np.zeros(8000, np.float32), hints=False, name_check=True) == "Hikari?"
+    assert stt.transcribe(np.zeros(8000, np.float32), hints=False, name_check=True) == "Klaus?"
     assert seen["language"] == "en" and "Klaus" in seen["initial_prompt"]

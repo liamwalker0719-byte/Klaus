@@ -1,4 +1,4 @@
-"""What Hikari just said aloud on the PC, so the room hub's mic hearing it
+"""What Klaus just said aloud on the PC, so the room hub's mic hearing it
 ("I've updated myself to v..." came back as his words) isn't taken as him
 talking. Stdlib only."""
 import re
@@ -16,7 +16,7 @@ def _words(text):
 
 
 def said(text):
-    """Note a line Hikari is about to speak on the PC speaker."""
+    """Note a line Klaus is about to speak on the PC speaker."""
     w = _words(text)
     if w:
         with _lock:
@@ -24,7 +24,7 @@ def said(text):
 
 
 def is_echo(heard, seconds=KEEP_SECONDS) -> bool:
-    """True when what the hub heard is Hikari's own recent words, not his: at least 3 words, and
+    """True when what the hub heard is Klaus's own recent words, not his: at least 3 words, and
     (nearly) all of them run in order inside one line said in the last `seconds`."""
     h = _words(heard)
     if len(h) < 3:

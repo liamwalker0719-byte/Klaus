@@ -1,4 +1,4 @@
-"""Hikari's skills (tools the language model can call).
+"""Klaus's skills (tools the language model can call).
 
 Each skill module exposes SKILLS: a list of dicts with
     name, description, parameters (JSON Schema), run(args) -> str
@@ -61,7 +61,7 @@ from skills import macros  # noqa: E402
 from skills import habits  # noqa: E402
 from skills import lecture_notes  # noqa: E402
 from skills import my_files  # noqa: E402
-import updater  # noqa: E402  (update_hikari, roll_back_update)
+import updater  # noqa: E402  (update_klaus, roll_back_update)
 
 MODULES = [
     briefing,
@@ -171,7 +171,7 @@ def _words(text):
 
 
 import re as _re
-# Anything about drawing or the board goes to Hikari's own whiteboard, never
+# Anything about drawing or the board goes to Klaus's own whiteboard, never
 # Paint or Microsoft Whiteboard through use_computer.
 _BOARD = _re.compile(r"\b(white ?board|board|draw|drawing|drawn|diagram|sketch|visuali[sz]e|"
                      r"schematic|wiring|mind ?map|timeline|free[- ]body|forces? diagram|circuit|y ?=|plot|graph (?:of )?(?:y|f|sin|cos|tan|x)|step by step|wire (?:up|it|this|that|a|an|the)|show me how)\b", _re.I)
@@ -417,7 +417,7 @@ HIDE_POINTER = re.compile(r"\b(?:get rid of|hide|remove|turn off|close|lose|kill
 
 
 def hide_pointer_intent(text: str) -> bool:
-    """ "Get rid of the mouse", "hide your pointer": take Hikari's pointer overlay down (not his real mouse)."""
+    """ "Get rid of the mouse", "hide your pointer": take Klaus's pointer overlay down (not his real mouse)."""
     return bool(HIDE_POINTER.search(text or ""))
 
 
@@ -772,7 +772,7 @@ def run(name: str, args: dict) -> str:
     label = task_label(name, args)
     handler = getattr(_local, "handler", None)
     if background.wants(name, args or {}, live=handler is not None):
-        # A long job: it runs on its own thread and he can talk to Hikari meanwhile.
+        # A long job: it runs on its own thread and he can talk to Klaus meanwhile.
         return background.start(name, args or {}, lambda a: _call(skill, name, a), label) + note
     done = threading.Event()
     if handler:

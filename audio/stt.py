@@ -209,7 +209,7 @@ def _move_to_gpu():
 
 
 def _load_and_warm():
-    """In the background, so Hikari is up while the model loads. Warming up
+    """In the background, so Klaus is up while the model loads. Warming up
     once means the first real question isn't slow."""
     global _model
     t = time.perf_counter()

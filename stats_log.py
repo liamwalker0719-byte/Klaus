@@ -1,6 +1,6 @@
-"""One line per request Hikari answers, for the Stats page (phone web app, /stats).
+"""One line per request Klaus answers, for the Stats page (phone web app, /stats).
 
-Shared by PC Hikari (brain/usage.py -> memory/requests.jsonl) and the room hub
+Shared by PC Klaus (brain/usage.py -> memory/requests.jsonl) and the room hub
 (~/.jarvis-hub/requests.jsonl). Python 3.8, stdlib only (it runs on the Nano).
 
 A line: {"t": unix time, "dev": "pc"|"hub"|"phone"|"telegram", "q": question (cut to 120),
@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 KEEP = 3000      # newest lines kept
 _lock = threading.Lock()
-_STOP = {"the", "a", "an", "please", "can", "you", "could", "hikari", "klaus", "hey", "me", "my", "for", "to",
+_STOP = {"the", "a", "an", "please", "can", "you", "could", "klaus", "hey", "me", "my", "for", "to",
          "is", "what", "what's", "whats", "tell", "sir", "and", "now", "of", "it", "on", "in", "i", "do"}
 
 

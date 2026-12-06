@@ -1,4 +1,4 @@
-"""Answers from his own files (RAG): class files, lecture notes and Hikari's memory.
+"""Answers from his own files (RAG): class files, lecture notes and Klaus's memory.
 
     "What did my Thermo notes say about entropy?"
     "Check my files: when is the Statics midterm?"
@@ -41,7 +41,7 @@ RESULT_CHARS = 4000          # what the brain is sent, at most
 RESCAN_MINUTES = getattr(config, "RAG_RESCAN_MINUTES", 10)
 EMBED_MODEL = getattr(config, "RAG_EMBED_MODEL", "nomic-embed-text")
 FASTEMBED_MODEL = "BAAI/bge-small-en-v1.5"
-MEMORY_SOURCE = "Hikari's memory"
+MEMORY_SOURCE = "Klaus's memory"
 
 _lock = threading.RLock()
 _embedder = None             # (name, fn(texts, query) -> np.ndarray) once picked; ("", None) = keyword only
@@ -234,7 +234,7 @@ def index_file(path, con=None):
 
 
 def _index_memory(con):
-    """Hikari's saved facts about him, as one 'file'."""
+    """Klaus's saved facts about him, as one 'file'."""
     from brain import memory
     facts = [f for f in memory.load_facts() if isinstance(f, str)]
     stamp = zlib.crc32(json.dumps(facts).encode())
@@ -423,7 +423,7 @@ SKILLS = [
     {
         "name": "search_my_files",
         "description": ("Search his own files to answer from them: class files and Canvas downloads, lecture "
-                        "notes, slides, PDFs in Documents/School, and what Hikari remembers about him. Use for "
+                        "notes, slides, PDFs in Documents/School, and what Klaus remembers about him. Use for "
                         "'what did my Thermo notes say about entropy', 'when's my midterm according to the "
                         "syllabus', 'check my notes/files/slides for X'. Returns passages with their file names."),
         "parameters": {"type": "object", "properties": {

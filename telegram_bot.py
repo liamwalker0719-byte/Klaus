@@ -1,13 +1,13 @@
-"""Talk to Hikari from your phone through a private Telegram bot.
+"""Talk to Klaus from your phone through a private Telegram bot.
 
 Setup (once):
   1. In Telegram, message @BotFather, send /newbot, pick a name, and copy the token.
   2. Add to .env:   TELEGRAM_BOT_TOKEN=123456:ABC...
-  3. Start Hikari and message your bot. It answers with your Telegram user ID;
-     add it to .env as TELEGRAM_ALLOWED_IDS=123456789 and restart Hikari.
+  3. Start Klaus and message your bot. It answers with your Telegram user ID;
+     add it to .env as TELEGRAM_ALLOWED_IDS=123456789 and restart Klaus.
 Only the IDs in TELEGRAM_ALLOWED_IDS get answers; everyone else is ignored.
 Text and voice notes both work (voice notes are transcribed on the PC).
-Hikari must be running on the PC for the bot to answer.
+Klaus must be running on the PC for the bot to answer.
 """
 import os
 import tempfile
@@ -24,7 +24,7 @@ OFFLINE_CHECK_SECONDS = 15  # while the internet is down, how often to look agai
 API = "https://api.telegram.org"
 PHONE_NOTE = ("[Sent from his phone by Telegram: he may not be at the PC. Your reply is shown as text, "
               "so it can be a little longer and may use short lists; no markdown symbols.]\n")
-# Can't be undone from a phone: switching Hikari off would leave nothing to answer.
+# Can't be undone from a phone: switching Klaus off would leave nothing to answer.
 PHONE_EXCLUDE = ("shut_down",)
 _session = requests.Session()
 
@@ -193,7 +193,7 @@ def handle(update):
     if sender not in allowed:
         if not allowed and msg.get("chat", {}).get("type") == "private":
             reply = (f"Hello. Your Telegram ID is {sender}. To let me answer you, add "
-                     f"TELEGRAM_ALLOWED_IDS={sender} to the .env file on the PC and restart Hikari.")
+                     f"TELEGRAM_ALLOWED_IDS={sender} to the .env file on the PC and restart Klaus.")
             send(chat, reply)
             print(f"[telegram] message from {sender}, who isn't allowed yet (their ID was sent back)")
             return reply
@@ -218,7 +218,7 @@ def handle(update):
     if not text:
         return None
     if text.startswith("/start"):
-        reply = "Hikari here. Send me a message or a voice note."
+        reply = "Klaus here. Send me a message or a voice note."
         send(chat, reply)
         return reply
     from skills import self_suggest
@@ -234,7 +234,7 @@ def handle(update):
     except Exception as e:
         print(f"[telegram] brain error: {e}")
         reply = "I'm having trouble reaching my servers, sir."
-    print(f"HIKARI (phone): {reply}")
+    print(f"KLAUS (phone): {reply}")
     send(chat, reply)
     return reply
 

@@ -407,7 +407,36 @@ def _target(t):
 
 def parse(text):
     """(action, value) for a plain light command ("lights off", "dim the light to 30"), or
-    (action, value, target) when it names some lights ("strips purple", "ceiling off"); else None."""
+    (action, value, target) when it names some lights ("strips purple", "ceiling off"); else None.
+    Two halves ("turn the lights on and make them purple") count as one: a colour or brightness
+    switches them on anyway, so "on and purple" is "purple"."""
+    parts = [p for p in re.split(r"\s*,?\s*\b(?:and then|and also|and|then)\b\s*", text or "", flags=re.I) if p.strip()]
+    if len(parts) < 2:
+        return _parse_one(text)
+    first = _parse_one(parts[0])
+    if not first:
+        return None
+    rest = []
+    for p in parts[1:]:
+        p = re.sub(r"\b(?:it|them)\b", "the lights", p, flags=re.I)
+        if not re.search(r"\b(?:lights?|bulbs?|govee|strips?|leds?)\b", p, re.I):
+            p = "make the lights " + p   # "lights on and purple"
+        rest.append(_parse_one(p))
+    if not all(rest):
+        return None   # "lights on and play some music": two different things, for the brain
+    found = [first] + rest
+    settings = [f for f in found if f[0] not in ("on", "off")]
+    if any(f[0] == "off" for f in found) or len(settings) > 1:
+        return None   # "off and purple", "purple and 50%": not one command
+    pick_one = settings[0] if settings else found[-1]
+    target = next((f[2] for f in found if len(f) > 2), None)   # "strips on and make them red": the strips
+    if target and len(pick_one) == 2:
+        pick_one = pick_one + (target,)
+    _last.update(at=time.time(), target=target)
+    return pick_one
+
+
+def _parse_one(text):
     t = re.sub(r"[^\w\s%]", " ", (text or "").lower())
     t = re.sub(r"^\s*(?:hey\s+)?(?:jarvis|klaus)\s+", "", t)
     t = re.sub(r"\s+", " ", t).strip()

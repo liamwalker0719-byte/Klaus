@@ -378,8 +378,16 @@ STT_WORDS = [
     "Canvas", "whiteboard", "Courtice", "Apple Music", "Python", "VS Code", "GitHub",
     "Bambu Studio", "Bambu", "Rainmeter", "Govee", "Spotify", "Discord", "YouTube",
 ]
-WHISPER_DEVICE = "cpu"                   # "cuda" if you have an NVIDIA GPU
+WHISPER_DEVICE = "cpu"                   # the CPU model above (WHISPER_MODEL) runs here
 WHISPER_COMPUTE = "int8"
+# The NVIDIA card hears far more accurately (and faster) with a big model. "auto": used once it's
+# checked to work, while the CPU model above hears in the meantime. Needs the CUDA libraries, once:
+#   pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
+# "off" (WHISPER_GPU=off in .env) = never.
+WHISPER_GPU = os.getenv("WHISPER_GPU", "off" if ON_PI else "auto").lower()
+WHISPER_GPU_MODEL = os.getenv("WHISPER_GPU_MODEL", "large-v3-turbo")   # ~1.6 GB, one-time download
+WHISPER_GPU_COMPUTE = "int8_float16"     # ~1 GB of the card's memory, leaving room for Ollama
+WHISPER_GPU_BEAM_SIZE = 5                # several readings: cheap on the card, fewer mishearings
 
 # --- Text-to-speech ---
 # Main voice: Fish Audio (fish.audio -> API Keys)

@@ -815,3 +815,65 @@ def test_the_date_says_the_5th():
     assert nano.fixed_command("what day is my exam", now=datetime(2026, 12, 5)) is None
     assert [nano.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22, 23)] == \
         ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd"]
+
+
+def _hub_for_waking(nano, monkeypatch, up=False, mac="aa:bb:cc:dd:ee:01"):
+    monkeypatch.setattr(nano, "env_keys", lambda: {})
+    monkeypatch.delenv("HUB_WAKE_ON_NAME", raising=False)
+    woke = []
+    pc = type("PC", (), {"up": lambda self: up, "mac": lambda self: mac,
+                         "wake": lambda self, **k: woke.append(1) or True})()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc = pc
+    return hub, woke
+
+
+def test_calling_klaus_starts_waking_the_pc(monkeypatch):
+    nano = _nano()
+    hub, woke = _hub_for_waking(nano, monkeypatch)
+    hub.wake_early()
+    hub.waking.join(2)
+    assert woke == [1]
+
+
+def test_no_early_wake_when_on_unknown_or_turned_off(monkeypatch):
+    nano = _nano()
+    for up, mac in ((True, "aa:bb:cc:dd:ee:01"), (False, None)):
+        hub, woke = _hub_for_waking(nano, monkeypatch, up, mac)
+        hub.wake_early()
+        assert getattr(hub, "waking", None) is None and woke == []
+    hub, woke = _hub_for_waking(nano, monkeypatch)
+    monkeypatch.setenv("HUB_WAKE_ON_NAME", "0")
+    hub.wake_early()
+    assert getattr(hub, "waking", None) is None
+
+
+def test_request_waits_for_the_pc_already_waking(monkeypatch):
+    nano = _nano()
+    said, state = [], {"up": False}
+    gate = threading.Event()
+    pc = type("PC", (), {"up": lambda self: state["up"], "mac": lambda self: "aa",
+                         "wake": lambda self, **k: pytest.fail("woken twice"),
+                         "ask": lambda self, t: "From the PC: " + t})()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc, hub.via_pc = pc, False
+    hub.voice = type("V", (), {"say": lambda self, t: said.append(t)})()
+
+    def booting():
+        gate.wait(2)
+        state["up"] = True
+    hub.waking = threading.Thread(target=booting, daemon=True)
+    hub.waking.start()
+    gate.set()
+    assert hub._remote("explain transistors") == "From the PC: explain transistors"
+    assert said == ["Your PC is waking up, sir. One moment."]
+
+
+def test_pc_off_and_no_free_key_says_so(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "online", lambda: True)
+    pc = type("PC", (), {"up": lambda self: False, "mac": lambda self: None})()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc, hub.via_pc = pc, False
+    hub.brain = type("B", (), {"keys": lambda self: {}, "think": lambda self, t: None})()
+    assert "no free brain key" in hub._remote("explain transistors")

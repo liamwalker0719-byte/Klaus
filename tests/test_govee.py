@@ -230,3 +230,15 @@ def test_light_tool_passes_target(monkeypatch):
 ])
 def test_on_and_a_colour_is_one_command(said, found):
     assert govee.parse(said) == found
+
+
+@pytest.mark.parametrize("said", ["kill the lights", "Klaus, kill the lights", "cut the lights", "lights out"])
+def test_kill_the_lights(said):
+    assert govee.parse(said) == ("off", None)
+
+
+@pytest.mark.parametrize("said, found", [("turn the lights on and set them to blue", ("colour", "blue")),
+                                         ("set the lights to purple", ("colour", "purple")),
+                                         ("turn on the lights", ("on", None))])
+def test_his_light_phrases(said, found):
+    assert govee.parse(said) == found

@@ -87,8 +87,78 @@ def test_due_once_on_the_right_days(path):
 def test_skip_tomorrow(path, monkeypatch):
     ac.handle("set my alarm for 7", path)
     ac.handle("no alarm tomorrow", path)
-    tomorrow = ac.load(path)["last"]
+    tomorrow = ac.load(path)["skip"][0]
     assert not ac.due(ac.load(path), datetime.fromisoformat(tomorrow + "T07:00:00"))
+
+
+# His own ways of saying it (Dec 2026). Monday 7 December 2026, 9 PM.
+MON = datetime(2026, 12, 7, 21, 0)
+
+
+def test_tomorrow_only(path):
+    ac.handle("set my alarm for 7 on weekdays", path, MON)
+    assert ac.handle("set my alarm for 6 tomorrow", path, MON) == "Alarm set for 6 AM tomorrow, sir. Just that once."
+    s = ac.load(path)
+    assert ac.due(s, datetime(2026, 12, 8, 6, 0)) and not ac.due(s, datetime(2026, 12, 8, 7, 0))
+    assert ac.due(s, datetime(2026, 12, 9, 7, 0))          # Wednesday: back to normal
+
+
+def test_tomorrow_with_the_regular_alarm_off(path):
+    assert "6:30 AM tomorrow" in ac.handle("set my alarm for tomorrow at 6:30", path, MON)
+    s = ac.load(path)
+    assert not s["on"] and ac.due(s, datetime(2026, 12, 8, 6, 30)) and not ac.due(s, datetime(2026, 12, 9, 6, 30))
+    assert "one at 6:30 AM tomorrow" in ac.handle("when is my alarm", path, MON)
+
+
+def test_this_week(path):
+    said = ac.handle("set my alarm for 8 this week", path, MON)
+    assert said == "Alarm set for 8 AM each day for the rest of this week, sir. Just those days."
+    s = ac.load(path)
+    assert all(ac.due(s, datetime(2026, 12, d, 8, 0)) for d in range(8, 14))   # Tuesday to Sunday
+    assert not ac.due(s, datetime(2026, 12, 14, 8, 0))                         # next Monday
+
+
+def test_weekdays_and_weekend_at_different_times(path):
+    ac.handle("set my alarm for 7 on the weekdays", path, MON)
+    said = ac.handle("set my alarm for 10 on the weekend", path, MON)
+    assert said == "Alarm set for 7 AM on weekdays and 10 AM on weekends, sir. I'll keep it until you change it."
+    s = ac.load(path)
+    assert ac.due(s, datetime(2026, 12, 8, 7, 0)) and ac.due(s, datetime(2026, 12, 12, 10, 0))
+    assert not ac.due(s, datetime(2026, 12, 12, 7, 0))
+    assert "7 AM on weekdays and 10 AM on weekends" in ac.handle("when is my alarm", path, MON)
+
+
+def test_this_weekend_once(path):
+    ac.handle("set my alarm for 7 every day", path, MON)
+    assert "9 AM this weekend" in ac.handle("set my alarm for 9 this weekend", path, MON)
+    s = ac.load(path)
+    assert ac.due(s, datetime(2026, 12, 12, 9, 0)) and ac.due(s, datetime(2026, 12, 19, 7, 0))
+
+
+@pytest.mark.parametrize("said", ["cancel my alarm for Friday", "cancel my alarm on friday", "no alarm friday"])
+def test_cancel_one_day(path, said):
+    ac.handle("set my alarm for 7 on weekdays", path, MON)
+    assert ac.handle(said, path, MON) == "No alarm on Friday, sir. It's back after that."
+    s = ac.load(path)
+    assert not ac.due(s, datetime(2026, 12, 11, 7, 0)) and ac.due(s, datetime(2026, 12, 18, 7, 0))
+    assert ac.due(s, datetime(2026, 12, 10, 7, 0))
+
+
+def test_cancel_the_rest_of_the_week_and_the_weekend(path):
+    ac.handle("set my alarm for 7 every day", path, MON)
+    assert ac.handle("cancel my alarm for this week", path, MON).startswith("No alarm for the rest of this week")
+    s = ac.load(path)
+    assert not ac.due(s, datetime(2026, 12, 10, 7, 0)) and ac.due(s, datetime(2026, 12, 14, 7, 0))
+    ac.handle("set my alarm for 7 every day", path, datetime(2026, 12, 14, 21, 0))
+    assert "this weekend" in ac.handle("cancel my alarm for the weekend", path, datetime(2026, 12, 14, 21, 0))
+    s = ac.load(path)
+    assert not ac.due(s, datetime(2026, 12, 19, 7, 0)) and ac.due(s, datetime(2026, 12, 26, 7, 0))
+
+
+def test_no_alarm_on_fridays_is_for_good(path):
+    ac.handle("set my alarm for 7 on weekdays", path, MON)
+    assert ac.handle("no alarm on fridays", path, MON) == \
+        "Done, sir. Your alarm is now 7 AM on Monday, Tuesday, Wednesday and Thursday."
 
 
 @pytest.mark.parametrize("heard", ["Real eyes, realize, real lies.", "realize realize real lies",

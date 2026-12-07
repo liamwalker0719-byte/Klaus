@@ -470,6 +470,8 @@ def _parse(t):
                      + r" (on|off)|" + _LIGHT + r" (on|off)", t)
     if m:
         return (m.group(1) or m.group(2) or m.group(3)), None
+    if re.fullmatch(r"(?:kill|cut) " + _LIGHT + r"|" + _LIGHT + r" out|(?:lights|light) out", t):
+        return "off", None   # "kill the lights", "lights out"
     m = re.fullmatch(r"(open|close) " + _LIGHT, t)
     if m:
         return ("on" if m.group(1) == "open" else "off"), None

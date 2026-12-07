@@ -53,12 +53,13 @@ def test_hearing_hint_has_his_words(monkeypatch, tmp_path):
     from brain import memory
     from skills import vocab
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
-    vocab.learn_word({"word": "Kirchhoff"})
+    vocab.learn_word({"word": "Zygomatics"})
     memory._write("canvas.json", {"course_names": ["MECE 2320 Thermodynamics"]})
     hint = stt.hint()
-    assert "breadboard" in hint and "Kirchhoff" in hint and "MECE 2320 Thermodynamics" in hint
-    assert vocab.forget_word({"word": "kirchhoff"}).startswith("Forgotten")
-    assert "Kirchhoff" not in stt.hint()
+    assert "breadboard" in hint and "Zygomatics" in hint and "MECE 2320 Thermodynamics" in hint
+    assert hint.index("Zygomatics") < hint.index("breadboard")   # his own words come first, never cut
+    assert vocab.forget_word({"word": "zygomatics"}).startswith("Forgotten")
+    assert "Zygomatics" not in stt.hint()
 
 
 def test_transcribe_passes_hint_and_beam(monkeypatch):

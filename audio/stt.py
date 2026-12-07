@@ -74,16 +74,18 @@ VOCAB_FILE = "vocab.json"
 def words() -> list:
     """His words Whisper should expect: config.STT_WORDS, ones he taught
     ("learn the word ..."), and his Canvas class names."""
-    found = list(getattr(config, "STT_WORDS", []) or [])
+    # His own words first: Whisper reads only so much of the hint, so the built-in list is what gets cut.
+    found = []
     try:
         from brain import memory
         learned = memory._read(VOCAB_FILE, [])
-        found += [w for w in learned if isinstance(w, str)] if isinstance(learned, list) else []
+        found += [w for w in reversed(learned) if isinstance(w, str)] if isinstance(learned, list) else []
         canvas = memory._read("canvas.json", {})
         if isinstance(canvas, dict):
             found += [n for n in canvas.get("course_names", []) if isinstance(n, str)]
     except Exception:
         pass
+    found += list(getattr(config, "STT_WORDS", []) or [])
     seen, out = set(), []
     for w in found:
         w = " ".join(w.split())[:60]
@@ -91,6 +93,9 @@ def words() -> list:
             seen.add(w.lower())
             out.append(w)
     return out
+
+
+HINT_CHARS = 800   # about 190 tokens: Whisper reads at most ~220 of the prompt
 
 
 def hint() -> str:
@@ -102,7 +107,7 @@ def hint() -> str:
         return ""
     text = ""
     for w in vocab:
-        if len(text) + len(w) > 600:
+        if len(text) + len(w) > HINT_CHARS:
             break
         text += (", " if text else "") + w
     return f"Talking to {_name()} about {text}."

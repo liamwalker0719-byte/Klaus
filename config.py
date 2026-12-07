@@ -372,10 +372,13 @@ WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # so "breadboard" isn't heard as "bare book". Add your own here, or say
 # "Klaus, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
 STT_WORDS = [
-    "Klaus", "breadboard", "Arduino", "resistor", "capacitor", "multimeter", "oscilloscope", "soldering",
-    "thermodynamics", "photosynthesis", "mitochondria", "calculus", "derivative", "integral", "vector",
-    "Canvas", "whiteboard", "Courtice", "Apple Music", "Python", "VS Code", "GitHub",
-    "Bambu Studio", "Bambu", "Rainmeter", "Govee", "Spotify", "Discord", "YouTube",
+    "Klaus", "breadboard", "Arduino", "ESP32", "Raspberry Pi", "resistor", "capacitor", "inductor",
+    "multimeter", "oscilloscope", "soldering", "op-amp", "MOSFET", "BJT", "diode", "Zener", "transistor",
+    "Thevenin", "Norton", "Kirchhoff", "KVL", "KCL", "Ohm's law", "phasor", "impedance", "reactance",
+    "inductance", "capacitance", "RLC", "RMS", "time constant", "microfarad", "nanofarad", "picofarad",
+    "millihenry", "kilohm", "megohm", "Laplace", "Fourier", "Bode plot", "transfer function", "PID",
+    "MATLAB", "LTspice", "Multisim", "KiCad", "Canvas", "Courtice", "Fusion 360", "Bambu Studio",
+    "Rainmeter", "Govee",
 ]
 WHISPER_DEVICE = "cpu"                   # the CPU model above (WHISPER_MODEL) runs here
 WHISPER_COMPUTE = "int8"

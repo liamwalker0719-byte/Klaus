@@ -977,7 +977,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             if (yield from _no_model_turn(request, followup, said, tools_used)):
                 source["kind"] = "no model"
                 return
-        if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, _without_hub_note(note)):
+        if (not paid.straight_to_claude() and not hard and not skills.live_lookup(request)
+                and local_llm.should_use(request, followup, _without_hub_note(note))):
             try:
                 yield from _local_turn(request, said)
                 source["kind"] = "local"

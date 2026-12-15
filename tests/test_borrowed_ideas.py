@@ -1,6 +1,7 @@
 """Ideas adapted from other open-source assistants (GLaDOS, Smart Turn,
-openWakeWord, Home Assistant's linux-voice-assistant)."""
+openWakeWord, Home Assistant's linux-voice-assistant, Open Ultron)."""
 import numpy as np
+import pytest
 
 import config
 import main
@@ -113,3 +114,23 @@ def test_relevant_facts_picks_matches_and_newest():
     assert "His sister is called Mona" in picked
     assert facts[-1] in picked and len(picked) <= 8
     assert memory.relevant_facts(facts[:5], "anything", limit=8) == facts[:5]
+
+
+@pytest.mark.parametrize("said, tool", [
+    ("what's the weather in Toronto this weekend", ("get_weather", {"location": "Toronto", "days": 7})),
+    ("who won the Leafs game last night", ("web_search", {"query": "who won the Leafs game last night"})),
+    ("what's the price of bitcoin", ("web_search", {"query": "what's the price of bitcoin"})),
+    ("who is the prime minister of Canada", ("web_search", {"query": "who is the prime minister of Canada"})),
+])
+def test_live_questions_looked_up_first(said, tool):
+    import skills
+    assert skills.live_lookup(said) == tool
+    assert tool in skills.route(said)["direct"]
+
+
+@pytest.mark.parametrize("said", ["what's the weather", "when is my thermo exam", "turn the lights purple",
+                                  "what's the time constant of a 1k resistor and 1nF capacitor",
+                                  "what is a MOSFET", "what's on my screen", "how much is 5 times 3"])
+def test_not_live_questions(said):
+    import skills
+    assert skills.live_lookup(said) is None

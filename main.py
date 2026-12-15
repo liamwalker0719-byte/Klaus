@@ -41,7 +41,7 @@ from audio import tts
 from audio.recorder import calibrate, chime, open_stream, record_until_silence
 from audio.stt import transcribe
 from audio.tts import speak
-from audio import ducking, smart_turn, wake_reply
+from audio import ducking, smart_turn, voice_id, wake_reply
 from brain.llm import clip_last_reply, reset, think_stream
 from skills import briefing, habits, jobs, mcp_tools, modes, reminders, self_suggest, system, timers
 import skills  # noqa: E402
@@ -507,6 +507,13 @@ def main():
             stream.stop()
             t_heard = time.perf_counter()
 
+            if typed is None and len(audio) and not voice_id.is_owner(audio):
+                # Voice ID is on and that wasn't him (the TV, a video, a guest, my own voice): ignore it.
+                print("[voice id: not his voice, ignored]")
+                wake_reply.clear()
+                need_wake = need_wake or conv_until <= time.time()
+                stream.start()
+                continue
             if typed is not None:
                 text = typed.strip()
             else:
@@ -569,6 +576,21 @@ def main():
             if is_exit(said):
                 say("Powering down. Goodbye, sir.")
                 break
+            if voice_id.LEARN.match(text) or voice_id.FORGET.match(text):
+                if voice_id.FORGET.match(text):
+                    say(voice_id.forget_reply())
+                else:
+                    def listen():
+                        stream.start()
+                        try:
+                            return record_until_silence(stream, 8)
+                        finally:
+                            stream.stop()
+                    say(voice_id.learn(say, listen))
+                conv_until = time.time() + conversation_seconds()
+                need_wake = config.FOLLOWUP_SECONDS <= 0
+                stream.start()
+                continue
             if said in RESET_PHRASES:
                 reset()
                 say("Very well, sir. Fresh start.")

@@ -426,6 +426,40 @@ def pointer_test_intent(text: str) -> bool:
     return bool(POINTER_TEST.search(text or ""))
 
 
+# Live questions (from Open Ultron's _prefetch, Apache 2.0): weather somewhere, news, prices, scores, who won...
+# Models answer these from memory (made-up temperatures, last year's winner) instead of calling a tool,
+# so the answer is looked up before the model sees the question.
+_WEATHER_Q = re.compile(r"\b(?:weather|temperature|forecast|raining|snowing|humidity)\b.*?\b(?:in|at|for)\s+([^?!.]+)",
+                        re.I)
+_LIVE_Q = re.compile(r"\b(?:latest|current(?:ly)?|right now|news|headlines?|prices?|cost of|stocks?|shares?|"
+                     r"scores?|won|winner|results?|election|who is|who's|who was|who won|when is|when did|when was|"
+                     r"release date|come out|exchange rate)\b", re.I)
+_ASK = re.compile(r"^\W*(?:(?:hey|ok|okay)\s+)?(?:klaus\W+)?(?:(?:can|could|would|will) you\s+|please\s+)*"
+                  r"(?:(?:tell|show|give) me|let me know|find(?: out)?|check|look up|search(?: for| the web for)?)?\s*",
+                  re.I)
+# About him, his room, his PC or Klaus himself: not a web question.
+_PERSONAL = re.compile(r"\b(?:my|me|mine|i|i'm|im|you|your|yourself|remind\w*|remember|e-?mails?|inbox|calendar|"
+                       r"meetings?|class(?:es)?|due|homework|assignments?|exams?|tests?|canvas|alarm|timer|lights?|"
+                       r"printer|print|screen|pc|computer|apps?|open|close|time is it|the time|date today|"
+                       r"song|playing|music)\b", re.I)
+_PLACE_NOISE = re.compile(r"\b(?:right now|now|today|tomorrow|tonight|this (?:week|weekend)|currently|please|sir|"
+                          r"klaus)\b", re.I)
+
+
+def live_lookup(text: str):
+    """(tool, args) to look up before the model answers a live question, or None."""
+    ask = _ASK.sub("", (text or "").strip())
+    m = _WEATHER_Q.search(ask)
+    if m:
+        place = _PLACE_NOISE.sub("", m.group(1)).strip(" ,")
+        if place and not _PERSONAL.search(place):
+            days = 7 if re.search(r"\bweek(?:end)?\b", ask, re.I) else 2 if re.search(r"\btomorrow\b", ask, re.I) else 1
+            return "get_weather", {"location": place, "days": days}
+    if len(ask.split()) >= 3 and _LIVE_Q.search(ask) and not _PERSONAL.search(ask):
+        return "web_search", {"query": ask.strip(" ?!.")}
+    return None
+
+
 def route(text: str) -> dict:
     """What's decided before the model sees a request (the model can't get these wrong):
     direct: [(tool, args)] to run straight away; exclude: tools the model mustn't use this turn;
@@ -499,6 +533,10 @@ def route(text: str) -> dict:
     if email_intent(text):
         plan["direct"].append(("check_email", {}))
         plan["exclude"].add("check_email")
+    elif not (THINK.search(t) or build or brief_intent(text) or screen_intent(text)):
+        live = live_lookup(text)
+        if live:   # look it up first: the model answers live questions from memory otherwise
+            plan["direct"].append(live)
     searching = re.search(r"\b(?:search|look (?:\w+ )?up|google|online|on the web|internet)\b", text or "", re.I)
     if brief_intent(text):
         plan["direct"].append(("brief_document", {"source": ""}))

@@ -52,10 +52,12 @@ import updater  # noqa: E402  (new releases from GitHub, rollback; shared with P
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Klaus)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import alarm_clock  # noqa: E402  (the wake-up alarm: "real eyes, realize, real lies")
+from audio import voice_id  # noqa: E402  (answers only his voice, once it has learnt it; shared with PC Klaus)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
 HUB_DIR = os.path.expanduser("~/.jarvis-hub")
+voice_id.use_dir(os.path.join(HUB_DIR, "voiceid"))   # the Pi's own voiceprint, learnt with its own mic
 STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
@@ -1939,6 +1941,9 @@ class Hub:
                 samples = record(self.mic, self.noise, start_wait=left)
                 if samples is None:
                     return
+                if not voice_id.is_owner(samples):
+                    log("(voice ID: not his voice, ignored)")
+                    continue
                 keys = self.brain.keys()
                 if not keys.get("GROQ_API_KEY"):
                     self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
@@ -1965,6 +1970,15 @@ class Hub:
                 continue
             if rest:
                 text = rest
+            if voice_id.FORGET.match(text):
+                self.voice.say(voice_id.forget_reply())
+                deadline = time.time() + 6.0
+                continue
+            if voice_id.LEARN.match(text):
+                self.voice.say(voice_id.learn(self.voice.say,
+                                              lambda: record(self.mic, self.noise, start_wait=8.0)))
+                deadline = time.time() + 6.0
+                continue
             if music.playing() and music.BARE_STOP.match(music._words(text)):
                 self.voice.say(music.stop())
                 return
@@ -2047,6 +2061,9 @@ class Hub:
                 self.fit_floor(max(recent))
             rest = None
             word = spotter.feed(chunk, level > max(SPEECH_FLOOR, self.noise * 3))
+            if word is not None and not woken and not voice_id.is_owner(word):
+                log("(voice ID: someone else said a short phrase, ignored)")
+                word = None
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys(), short=True)
                 if heard:

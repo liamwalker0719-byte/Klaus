@@ -638,6 +638,10 @@ Both are adapted from [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) (A
 Some ideas and code are adapted from other open-source assistants: [GLaDOS](https://github.com/dnhkng/GlaDOS) (MIT),
 [Smart Turn](https://github.com/pipecat-ai/smart-turn) (BSD 2-Clause), [openWakeWord](https://github.com/dscripka/openWakeWord) (Apache-2.0)
 and Home Assistant's [linux-voice-assistant](https://github.com/OHF-Voice/linux-voice-assistant) (Apache-2.0).
+Voice ID and looking up live answers first come from [Open Ultron](https://github.com/codeWithNitish01/OpenUltron)
+(Apache-2.0, Copyright 2026 Nitish; built on Stanford's [OpenJarvis](https://github.com/open-jarvis/OpenJarvis)).
+Voice ID uses the [WeSpeaker ResNet34](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) speaker model
+by the WeSpeaker authors (CC BY 4.0), downloaded on first use.
 
 ## Structure
 ```

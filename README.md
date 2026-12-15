@@ -1,5 +1,7 @@
 # KLAUS
 
+[Voice performance, model trials and optional MQTT setup](VOICE.md)
+
 A local, voice-controlled room assistant. Say "Klaus", talk, and he answers out loud, controls the
 room and does jobs on the PC. Wake word → Whisper (speech to text) → a local brain (Ollama) → voice.
 

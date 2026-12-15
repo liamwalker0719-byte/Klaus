@@ -172,7 +172,8 @@ def cacheable_question(text: str) -> bool:
 
 def _persona() -> str:
     """Saved answers belong to one personality: a new persona doesn't reuse old-style replies."""
-    return getattr(config, "PERSONA", "")
+    from brain import settings
+    return repr((config.PERSONA, settings.prompt_lines(), config.OLLAMA_MODELS))
 
 
 def get_answer(text: str):

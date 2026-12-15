@@ -1,5 +1,9 @@
 """Records from the mic until you stop talking."""
 import sys
+import time
+import threading
+
+_timing = threading.local()
 
 import numpy as np
 import sounddevice as sd
@@ -125,6 +129,7 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
     heard_speech = False
     speaker_level = 0.0
     speech_chunks = 0
+    _timing.last_voice = None
     chunks_per_sec = config.SAMPLE_RATE / CHUNK
     max_silent = plain_silent = int(config.SILENCE_SECONDS * chunks_per_sec)
     max_chunks = int(config.MAX_RECORD_SECONDS * chunks_per_sec)
@@ -151,6 +156,7 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
         if talking and heard_speech and loudness < speaker_level * config.SPEAKER_DROP:
             talking = False  # someone quieter in the background, not you
         if talking:
+            _timing.last_voice = time.perf_counter()
             heard_speech = True
             silent_chunks = 0
             speech_chunks += 1
@@ -159,10 +165,16 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
         else:
             silent_chunks += 1
 
+        # A short command may have too little speech for Smart Turn to classify.
+        # Keep the full pause budget after longer speech of more than one second.
+        if (smart and heard_speech and speech_chunks * CHUNK <= config.SAMPLE_RATE
+                and silent_chunks >= round(config.SMART_TURN_SHORT_PAUSE * chunks_per_sec)):
+            ended = "short pause"
+            break
         if heard_speech and silent_chunks > max_silent:
             ended = "pause"
             break
-        # Smart Turn may only end the turn after real speech (~0.5 s): on a
+        # Smart Turn may only end the turn after real speech: on a
         # blip (the end of the beep, a tap) it says "finished" at once, which
         # cut recordings off at 1 s before he'd started talking.
         if (smart and speech_chunks >= smart_min_speech and silent_chunks >= smart_first
@@ -183,6 +195,10 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
     print(f"[mic] recorded {len(audio) / config.SAMPLE_RATE:.1f}s, ended by {ended} "
           f"(your level {speaker_level:.0f}, background below {speaker_level * config.SPEAKER_DROP:.0f} ignored)")
     return audio
+
+
+def last_voice_time():
+    return getattr(_timing, "last_voice", None)
 
 
 def chime(stream) -> float:

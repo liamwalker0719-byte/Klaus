@@ -14,7 +14,7 @@ def tmp_memory(tmp_path, monkeypatch):
 
 def test_defaults_sound_like_the_butler():
     text = settings.prompt_lines()
-    assert "British wit" in text and "1-3 sentences" in text and "never 'sir'" not in text
+    assert "British wit" in text and "1-2 short sentences" in text and "never 'sir'" not in text
     assert settings.speed() == 1.0 and settings.voice_id() == "id-1"
 
 

@@ -15,7 +15,7 @@ STYLES = {
     "playful": "Be playful and cheeky, with plenty of humour, but still get to the point.",
 }
 LENGTHS = {
-    "short": "Keep replies to 1-2 short sentences.",
+    "short": "Confirm actions in a few words only after success. Give simple facts directly in 1-2 short sentences. For requested explanations, comparisons or steps, give enough detail to answer fully.",
     "normal": "Keep replies short: 1-3 sentences.",
     "long": "You may give fuller answers, up to 5 or 6 sentences, when the question deserves it.",
 }

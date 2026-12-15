@@ -47,6 +47,13 @@ _HISTORY_NOTE = (
 )
 
 
+def _conversation():
+    """Preserve the latest tool context for follow-ups. Keep the full audit trail on disk."""
+    return [dict(m, content=m["content"].split(" [tools used: ", 1)[0])
+            if m["role"] == "assistant" and i < len(_history) - 1 else m
+            for i, m in enumerate(_history)]
+
+
 def _system_prompt(about: str = "") -> str:
     """The configured prompt plus the current local date and time, so Klaus
     can answer "what time is it?", plus everything he's been asked to remember."""
@@ -54,12 +61,12 @@ def _system_prompt(about: str = "") -> str:
     hour = now.strftime("%I").lstrip("0") or "12"
     stamp = now.strftime(f"%A %d %B %Y, {hour}:%M %p")
     name = getattr(config, "NAME_EN", "Klaus")
-    prompt = (f"{config.SYSTEM_PROMPT} Your name is {name}; never call yourself Klaus. Reply in English. "
+    prompt = (f"{config.SYSTEM_PROMPT} Your name is {name}; Reply in English. "
               f"{settings.prompt_lines()}{_HISTORY_NOTE}"
               f"\nCurrent local date and time: {stamp} ({now.tzname()}).")
     facts = memory.load_facts()
     # Many facts: only the ones that matter for what he just said (and the last reply).
-    recent = _history[-1]["content"] if _history else ""
+    recent = _history[-1]["content"].split(" [tools used: ", 1)[0] if _history else ""
     facts = memory.relevant_facts(facts, f"{about} {recent}", config.FACTS_IN_PROMPT)
     if facts:
         prompt += "\nThings you know about the user:\n" + "\n".join(f"- {f}" for f in facts)
@@ -313,7 +320,7 @@ def fragment(text: str) -> bool:
 def _claude_turn(user_text, system, said, tools_used, exclude=(), history=None):
     # Tool calls live only in this turn's working copy; the saved history
     # keeps just what was said, so it stays simple user/assistant pairs.
-    past = _history if history is None else history
+    past = _conversation() if history is None else history
     messages = past + [{"role": "user", "content": user_text}]
     if not getattr(config, "CLAUDE_ALL_TOOLS", False):
         # Claude is the paid one: every tool sent costs money on every round, so it gets the relevant ones too
@@ -378,7 +385,7 @@ def _count_claude(msg):
 def _openai_turn(user_text, system, said, tools_used, exclude=(), history=None, target=None):
     """The same turn on an OpenAI-style model: Groq, or OpenRouter when target is None."""
     target = target or backup.openrouter_target()
-    past = list(_history if history is None else history)
+    past = list(_conversation() if history is None else history)
     if target and target.get("short_tools"):
         # Small free token budgets: the last few turns and only the tools that look relevant.
         lean = target.get("lean")
@@ -467,14 +474,14 @@ def _openai_turn(user_text, system, said, tools_used, exclude=(), history=None, 
     print(f"[brain] {who} ({model or '?'}) answered in {time.perf_counter() - t0:.1f}s")
 
 
-def _tool_result_line(tools_used) -> str:
+def _tool_result_line(tools_used, fallback="Done, sir.") -> str:
     out = tools_used[-1].split(" -> ", 1)[-1].strip()
     if out.startswith("Started in the background"):
         return "On it, sir. I'll tell you when it's done."
     # Tool results are notes about him ("Sent a test message to his phone. Ask him..."): not for speaking.
     about_him = re.search(r"\b(?:he|him|his)\b", out, re.I)
     return out if out and len(out) < 90 and not out.startswith("[") and not _TOOL_ECHO.search(out) \
-        and not about_him else "Done, sir."
+        and not about_him else fallback
 
 
 def _backup_turn(user_text, system, said, tools_used, exclude=(), history=None):
@@ -690,6 +697,7 @@ def _no_model_turn(request, followup, said, tools_used):
     1. a simple command understood here (brain/offline.py: timers, alarms, reminders, the time
        and date, volume, play/pause/next, opening apps, locking the PC, clearing the whiteboard);
     2. the same standalone question answered in the last week (brain/cache.py)."""
+    route_start = time.perf_counter()
     found = offline._command(offline._clean(request)) if getattr(config, "QUICK_COMMANDS", True) else None
     if found and found[0] == "media" and _media_ambiguous(request, found[1]):
         found = None
@@ -697,6 +705,7 @@ def _no_model_turn(request, followup, said, tools_used):
         found = None   # mid-conversation without his name: could be overheard, so the model decides
     if found:
         name, args = found
+        print(f"[time] direct route {name} {(time.perf_counter()-route_start)*1000:.0f} ms")
         if name == "say":
             reply = args
         else:
@@ -760,6 +769,12 @@ def _music_offer_turn(request, said, tools_used):
 def _offline_turn(user_text, asked, said, tools_used, exclude=(), followup=False):
     """No internet: simple commands are done right here (brain/offline.py),
     the rest goes to the local Ollama model with only the offline tools."""
+    if tools_used:
+        # The direct command already ran. Never repeat it on an offline fallback.
+        reply = _tool_result_line(tools_used, "I couldn't verify the result.")
+        said.append(reply)
+        yield reply
+        return
     if not followup:
         found = offline.quick(user_text)
         if found:
@@ -811,7 +826,7 @@ def _drop_handoff(chunks):
 def _local_turn(user_text, said):
     """An easy question answered by the local Ollama model (brain/local_llm.py).
     Raises _HandOff before saying anything if it should go to Claude instead."""
-    messages = ([{"role": "system", "content": local_llm.SYSTEM}] + _history[-4:]
+    messages = ([{"role": "system", "content": local_llm.SYSTEM}] + _conversation()[-4:]
                 + [{"role": "user", "content": user_text}])
     t0 = time.perf_counter()
 
@@ -946,10 +961,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     # Overheard chatter must never be able to switch him off.
     exclude = tuple(exclude_tools) + (("shut_down",) if followup or not _OFF_WORDS.search(request) else ())
     light = _light_note(note)
-    # Build the system prompt once per turn: Claude's thinking blocks are tied
-    # to it, so if the clock ticked over to a new minute between tool rounds the
-    # API rejected the second round ("Invalid signature in thinking block").
-    system = _system_prompt(user_text)
+    # Delay prompt construction until a model is needed.
     said, tools_used = [], []
     source = {"kind": "model"}
 
@@ -966,18 +978,28 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if light and (yield from _music_offer_turn(request, said, tools_used)):
             source["kind"] = "no model"
             return
+        hard = (skills.THINK.search(request) or skills.claude_code.think_waiting()
+                or skills.claude_code.draft_waiting())
+        quick = light and not hard and not paid.straight_to_claude()
+        if quick and not followup:
+            if config.QUICK_COMMANDS:
+                from brain import telemetry
+                status = telemetry.answer(offline._clean(request))
+                if status:
+                    source["kind"] = "no model"
+                    said.append(status)
+                    yield status
+                    return
+            if (yield from _no_model_turn(request, False, said, tools_used)):
+                source["kind"] = "no model"
+                return
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        hard = (skills.THINK.search(request) or skills.claude_code.think_waiting()
-                or skills.claude_code.draft_waiting())
-        if not paid.straight_to_claude() and light and not hard:
-            # Simple commands (timers, the time, volume, media keys, opening apps, clearing the board)
-            # and questions answered before: no model at all.
-            if (yield from _no_model_turn(request, followup, said, tools_used)):
-                source["kind"] = "no model"
-                return
-        if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, _without_hub_note(note)):
+        if quick and followup and (yield from _no_model_turn(request, True, said, tools_used)):
+            source["kind"] = "no model"
+            return
+        if not tools_used and not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, _without_hub_note(note)):
             try:
                 yield from _local_turn(request, said)
                 source["kind"] = "local"
@@ -988,6 +1010,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 if said:
                     raise
                 local_llm.failed(e)
+        system = _system_prompt(user_text)
         plan = skills.route(request)   # the steps that don't depend on the model choosing well
         exclude = tuple(exclude) + tuple(plan["exclude"])
         if plan.get("note"):

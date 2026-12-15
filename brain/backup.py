@@ -8,6 +8,7 @@ tool counts as two requests.
 """
 import json
 import threading
+import time
 
 import requests
 
@@ -179,12 +180,15 @@ def stream_round(messages, exclude=(), target=None):
     key = (target or {}).get("rest_key") or who
     if target and key in _NO_STREAM:
         target = dict(target, extra=dict(target.get("extra") or {}, stream=False))
+    started = time.perf_counter()
     response = _post(messages, exclude, target)
     text, calls, model = "", {}, None
     for chunk in _chunks(response, who, messages, exclude, target, key):
         model = chunk.get("model") or model
         for choice in chunk.get("choices", []):
             delta = choice.get("delta") or {}
+            if not text and not calls and (delta.get("content") or delta.get("tool_calls")):
+                print(f"[time] {who} first text/tool delta {(time.perf_counter()-started)*1000:.0f} ms")
             if delta.get("content"):
                 text += delta["content"]
                 yield "text", delta["content"]

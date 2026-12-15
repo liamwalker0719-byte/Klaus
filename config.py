@@ -283,7 +283,10 @@ APPS = {
 CLAUDE_CODE_PROJECTS = {"jarvis": os.path.dirname(os.path.abspath(__file__))}
 CLAUDE_CODE_PERMISSION_MODE = "acceptEdits"   # may edit files; asks (so skips) anything riskier
 CLAUDE_CODE_TIMEOUT_MINUTES = 30
-# "Think hard": one hard question to Claude through Claude Code, on his Claude plan (asks first).
+# "Think hard": one subscription client per question. Explicit voice requests override auto.
+THINK_PROVIDER = os.getenv("KLAUS_THINK_PROVIDER", "auto").strip().lower()
+CODEX_MODEL = os.getenv("KLAUS_CODEX_MODEL") or "gpt-6.2-sol"
+CODEX_DEEP_MODEL = os.getenv("KLAUS_CODEX_DEEP_MODEL") or "gpt-6.3-astra"
 CLAUDE_THINK_MODEL = "auto"    # "auto" = Opus for deep/multi-step, Haiku for quick facts, else Sonnet
                                # (saying "ask Opus ..." picks one); or fix it: "opus", "sonnet", "haiku", "" = default
 CLAUDE_THINK_TIMEOUT = 100     # seconds; the room hub waits 120 s for the PC
@@ -373,7 +376,7 @@ WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # so "breadboard" isn't heard as "bare book". Add your own here, or say
 # "Klaus, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
 STT_WORDS = [
-    "Klaus", "breadboard", "Arduino", "ESP32", "Raspberry Pi", "resistor", "capacitor", "inductor",
+    "Klaus", "ChatGPT", "Codex", "Claude", "breadboard", "Arduino", "ESP32", "Raspberry Pi", "resistor", "capacitor", "inductor",
     "multimeter", "oscilloscope", "soldering", "op-amp", "MOSFET", "BJT", "diode", "Zener", "transistor",
     "Thevenin", "Norton", "Kirchhoff", "KVL", "KCL", "Ohm's law", "phasor", "impedance", "reactance",
     "inductance", "capacitance", "RLC", "RMS", "time constant", "microfarad", "nanofarad", "picofarad",

@@ -10,7 +10,7 @@ from skills import claude_code, timers
 
 def setup(monkeypatch, tmp_path):
     monkeypatch.setattr(claude_code, "PROJECTS", {"jarvis": str(tmp_path)})
-    monkeypatch.setattr(claude_code.shutil, "which", lambda n: "/usr/bin/claude")
+    monkeypatch.setattr(claude_code.shutil, "which", lambda n: "/usr/bin/claude" if n == "claude" else None)
     monkeypatch.setattr(claude_code, "_draft", None)
     monkeypatch.setattr(claude_code, "_running", {})
 

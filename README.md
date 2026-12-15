@@ -57,14 +57,38 @@ from that project.
    only. Say **"Klaus"**, pause briefly, then talk, or "Hey Klaus, ...". A trained "Hey Klaus" wake
    word is optional (`wakewords/README.md`); "Hey Jarvis" works too. Say **"Goodbye Klaus"** to quit.
 
-### Hard questions: "think hard"
+### Hard questions by voice
 
-"Think hard about ...", "ask Claude ..." or "big brain ..." sends one hard question to Claude through
-Claude Code on this PC, so it uses your Claude plan, not an API key. Klaus asks first, then reads the
-answer out (up to about 100 seconds). He picks the model for the question (`CLAUDE_THINK_MODEL = "auto"`):
-Opus for deep or multi-step work (proofs, kinematics, control theory, "step by step"), Haiku for quick
-facts, Sonnet for the rest. Say "ask Opus ..." to pick one yourself. Needs Claude Code installed
-(`irm https://claude.ai/install.ps1 | iex`) and signed in once (`claude`).
+Ordinary commands stay on the existing local path. For "think hard", Klaus picks one
+installed CLI by wording and question length. This is a heuristic. It does not
+benchmark the services or race them. The default confirmation names the service.
+A yes uses the saved question and model. A no cancels. If a call fails, explicitly
+ask the other service to retry. No automatic cross-provider retry on this route.
+
+| Say | Choice with both clients installed |
+| --- | --- |
+| Think hard about this RLC circuit | ChatGPT via Codex, GPT-6.2 Sol |
+| Think hard and derive the transfer function | ChatGPT via Codex, GPT-6.3 Astra |
+| Think hard about my cover letter | Claude Code, Sonnet |
+| Think hard, what is the capital of Portugal? | Claude Code, Haiku |
+| Ask Claude to prove this identity | Claude Code, Opus |
+| Ask ChatGPT ... or ask Claude ... | The requested service |
+| Ask Opus, Sonnet or Haiku ... | Claude model override in auto mode |
+
+On Windows install the [current Codex CLI](https://developers.openai.com/codex/cli/)
+and run `codex` once. Choose **Sign in with ChatGPT**, check `codex login status`
+and restart Klaus so it sees the new PATH. Keep Claude Code signed in for the
+Claude route. Both use plan limits. Codex runs in a temporary directory with
+ChatGPT authentication required, read-only sandbox, shell, apps and web search off.
+It gets the question, without this chat's history. This is for answers, not PC actions.
+Klaus still stores its normal local conversation history.
+
+Model access varies by account. Check /model inside Codex. If Astra isn't listed,
+set KLAUS_CODEX_DEEP_MODEL=gpt-6.2-sol in .env and restart. See .env.example for
+both model names and KLAUS_THINK_PROVIDER (auto, claude or openai). The existing
+Ask before using paid AI setting controls confirmation. Check jarvis.log for
+[think hard] and [time] lines. Times include CLI startup and generation of the full
+reply. Long answers are then queued sentence by sentence for speech.
 
 ## Without internet
 

@@ -1010,7 +1010,6 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 if said:
                     raise
                 local_llm.failed(e)
-        system = _system_prompt(user_text)
         plan = skills.route(request)   # the steps that don't depend on the model choosing well
         exclude = tuple(exclude) + tuple(plan["exclude"])
         if plan.get("note"):
@@ -1029,14 +1028,21 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             result = str(skills.run(name, args))
             tools_used.append(f"{name} -> {result[:300]}")
             brief_now = True
-            if name == "think_hard" and result.startswith(skills.claude_code.THINK_DONE):
-                # Claude's answer is already written to be spoken: say it as is, no free model in
-                # between that could drop it (a 429 once turned it into "Done, sir.").
-                answer = result[len(skills.claude_code.THINK_DONE):].strip()
-                source["kind"] = "claude code"
-                said.append(answer)
-                yield answer
-                return
+            if name == "think_hard":
+                # Speak confirmations, errors and answers without a second model round.
+                cc = skills.claude_code
+                for prefix, kind in ((cc.THINK_DONE, "claude code"), (cc.GPT_DONE, "codex"),
+                                     ("Not sent yet. ", "confirmation"), (cc.THINK_ERROR, "error")):
+                    if result.startswith(prefix):
+                        answer = result[len(prefix):].strip()
+                        source["kind"] = kind
+                        # Long replies can start playing while later sentences render.
+                        chunks = re.split(r"(?<=[.!?])\s+(?=[A-Z])", answer) if len(answer) > 220 else [answer]
+                        for chunk in chunks:
+                            said.append(chunk)
+                            yield chunk
+                        return
+        system = _system_prompt(user_text)
         try:
             yield from _chain(_already_done(asked, tools_used) if brief_now else asked, system, said, tools_used,
                               exclude)

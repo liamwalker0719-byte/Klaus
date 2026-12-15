@@ -16,8 +16,7 @@ it can, so it just opens in the browser). When it's done Klaus opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
 later.
 
-"Think hard about ..." sends one hard question to Claude Code too (think_hard):
-no files, no tools, just his Claude plan's brain instead of the free ones. Same
+"Think hard about ..." picks Claude Code or Codex for a spoken answer. Same
 rule as everything paid: Klaus asks first and only runs it on a yes in a later
 turn (unless he turned "Ask before using paid AI" off). The room hub gets it
 for free: when the PC is on, the hub hands his words to the PC anyway."""
@@ -31,7 +30,7 @@ import time
 
 import config
 import skills
-from skills import timers
+from skills import timers, think_router
 
 PROJECTS = dict(getattr(config, "CLAUDE_CODE_PROJECTS", {}))
 APPS_FOLDER = "Jarvis apps"
@@ -65,6 +64,8 @@ _QUICK = re.compile(r"\b(?:what(?:'s| is| are)|who(?:'s| is| was)|when (?:did|wa
                     r"define|definition of|how many|how much|quick(?:ly)?|briefly|short answer)\b", re.I)
 DEEP_WORDS = 45    # a question this long (context and all) gets Opus
 QUICK_WORDS = 15   # Haiku only for a short, plain question
+GPT_DONE = "ChatGPT's answer:"
+THINK_ERROR = "Reasoning unavailable: "
 THINK_DONE = "Claude's answer:"
 THINK_TASK = ("Think this through carefully, then answer for a voice assistant that will read your reply aloud: "
               "plain sentences, no markdown, no lists, under 150 words unless it truly needs more. "
@@ -290,11 +291,11 @@ def pick_model(question) -> str:
     return "sonnet"
 
 
-def _ask_think(question):
+def _ask_think(question, model=None):
     exe = shutil.which("claude") or "claude"
     cmd = [exe, "-p", THINK_TASK.format(q=question), "--output-format", "json",
            "--permission-mode", "default", "--max-turns", "3"]
-    model = pick_model(question)
+    model = pick_model(question) if model is None else model
     if model:
         cmd += ["--model", model]
     print(f"[think hard] using {model or 'Claude Code default'}")
@@ -336,14 +337,14 @@ def _pending():
     return None
 
 
-def _set_pending(question):
+def _set_pending(question, provider="claude", model=None):
     global _think
     _think = skills.turn if question else None
     try:
         if question:
             os.makedirs(config.MEMORY_DIR, exist_ok=True)
             with open(_think_path(), "w", encoding="utf-8") as f:
-                json.dump({"q": question, "at": time.time()}, f)
+                json.dump({"q": question, "at": time.time(), "provider": provider, "model": model}, f)
         elif os.path.exists(_think_path()):
             os.remove(_think_path())
     except OSError as e:
@@ -360,17 +361,17 @@ def drop_think():
 
 
 def think_hard(a):
-    """A hard question for Claude (his subscription, through Claude Code). Asks
-    first; his yes is caught in code (skills.route passes confirmed=True) and
-    runs the question he was asked about, whatever the model rewrites."""
-    if not shutil.which("claude"):
-        return INSTALL
+    """Pin the provider and model to the question the user confirms."""
     from brain import paid
     pending = _pending()
     if a.get("confirmed"):
         if not pending:
             return "There's no think-hard question waiting; ask him what to think about."
+        if _think == skills.turn:
+            return "Wait for his answer in a later turn."
         question = pending["q"]
+        provider = pending.get("provider", "claude")
+        model = pending.get("model")
     else:
         question = (a.get("question") or "").strip()
         if not question:
@@ -378,19 +379,32 @@ def think_hard(a):
         if skills.BUILD.search(question) or skills._APPS.search(question):
             return ("That's something to build, and think_hard can only reply, not write files. Use plan_new_app "
                     "for a new app (or plan_claude_code_task to change one); Claude Code builds it on his PC.")
-        if paid.ask_first():
-            if pending and _think == skills.turn:
-                return "You already asked him this turn. Don't call think_hard again; wait for his answer."
-            _set_pending(question)
-            drop_draft()   # a newer question replaces a waiting app build
-            return ("Not sent yet. Ask him in one short sentence whether to think hard on this with Claude "
-                    "(it uses his Claude plan, takes up to a minute). His yes is handled for you: don't call "
-                    "think_hard again this turn.")
+        difficulty = pick_model(question)
+        provider = think_router.choose(question, difficulty)
+        model = difficulty
+        if provider == "openai":
+            deep = _DEEP.search(question) or len(question.split()) >= DEEP_WORDS
+            model = config.CODEX_DEEP_MODEL if deep else config.CODEX_MODEL
+    label = "ChatGPT" if provider == "openai" else "Claude"
+    if not shutil.which("codex" if provider == "openai" else "claude"):
+        return THINK_ERROR + ("Install Codex and sign in with ChatGPT first." if provider == "openai"
+                              else "Install Claude Code and sign in first.")
+    if not a.get("confirmed") and paid.ask_first():
+        if pending and _think == skills.turn:
+            return "You already asked him this turn. Don't call think_hard again; wait for his answer."
+        _set_pending(question, provider, model)
+        drop_draft()
+        return f"Not sent yet. Shall I ask {label}?"
     _set_pending(None)
-    print(f"[think hard] {question[:120]}")
-    answer, why = _ask_think(question)
+    print(f"[think hard] {label} model={model or 'default'}")
+    if provider == "openai":
+        answer, why = think_router.ask(question, model or config.CODEX_MODEL, THINK_TIMEOUT)
+        return GPT_DONE + " " + answer if answer else THINK_ERROR + why
+    start = time.perf_counter()
+    answer, why = _ask_think(question) if model is None else _ask_think(question, model)
+    print(f"[time] Claude {model or 'default'} {(time.perf_counter()-start):.2f}s")
     if not answer:
-        return f"Thinking hard failed: {why} Tell him briefly, then give your own best answer."
+        return THINK_ERROR + "Claude couldn't answer. Check Claude Code or try asking ChatGPT."
     return THINK_DONE + " " + answer
 
 
@@ -415,8 +429,8 @@ SKILLS = [
     {
         "name": "think_hard",
         "description": (
-            "Send a HARD question to Claude, a much stronger brain, through Claude Code on his PC (uses his Claude "
-            "plan). Use when he says 'think hard', 'think about this properly', 'ask Claude', or for tough maths, "
+            "Route a hard spoken question to Claude or ChatGPT through the PC subscription "
+            "clients. Use when he says 'think hard', 'think about this properly', 'ask Claude', or for tough maths, "
             "proofs, tricky planning or deep explanations the free models get wrong. It can only REPLY: never use it "
             "to build or change an app or code (use plan_new_app / plan_claude_code_task). Asks him first; his yes "
             "is handled for you."

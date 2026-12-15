@@ -331,6 +331,21 @@ __import__("startup").mark("voice ready", _t)
 _fallback = None
 
 
+_output = threading.local()
+
+
+def on_output(callback):
+    """One-shot timing hook on the playback thread, independent of background alerts."""
+    _output.callback = callback
+
+
+def _started():
+    callback = getattr(_output, "callback", None)
+    if callback:
+        on_output(None)
+        callback()
+
+
 def speak_system(text: str):
     global _fallback
     text = textfix.for_speech(text)
@@ -340,6 +355,7 @@ def speak_system(text: str):
         _fallback.setProperty("rate", int(175 * settings.speed()))
     with _speaking:
         _fallback.say(text)
+        _started()
         _fallback.runAndWait()
 
 
@@ -489,6 +505,8 @@ def _play_stream(clip: StreamClip) -> bool:
                             break
                         piece = chunk[start:start + block]
                         _stream_level = min(1.0, float(np.sqrt(np.mean(piece.astype(np.float32) ** 2))) / 6000)
+                        if i == 1 and start == 0:
+                            _started()
                         out.write(piece.reshape(-1, 1))
         finally:
             _stream_level = None
@@ -504,6 +522,7 @@ def play(clip):
     audio, rate = clip
     with _speaking:
         sd.play(audio, rate)
+        _started()
         _now_playing = (audio, rate, time.perf_counter())
         try:
             sd.wait()

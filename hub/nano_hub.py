@@ -96,7 +96,7 @@ JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instan
 JUDGE_PROMPT = ("You decide if a sentence heard in his room was said TO Klaus, his voice assistant, or to "
                 "someone else (a person in the room, a phone call, the TV). Klaus just said: \"{last}\". "
                 "Answer with one word: yes or no.")
-THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|opus|sonnet|haiku))\b", re.I)
+THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|opus|sonnet|haiku|chat\s*g\s*p\s*t|g\s*p\s*t|open\s*ai|codex))\b", re.I)
 # Wake-on-LAN: the Pi stays on, the PC sleeps; anything the Pi can't do itself wakes the PC.
 WAKE_PC_ASK = re.compile(r"\b(?:turn|switch|power|boot) (?:on|up) (?:my |the )?(?:pc|computer|desktop)\b|"
                          r"\b(?:turn|switch|power|boot) (?:my |the )?(?:pc|computer|desktop) (?:on|up)\b|"
@@ -1779,7 +1779,7 @@ class Hub:
                         "I can still do the time, timers, your alarm and the lights.")
             reply = reply or "Sorry sir, the free brains are all busy. Try me again in a minute."
             if THINK_HARD.search(text):  # Claude Code lives on the PC
-                reply = "Your PC is off, so I can't think hard with Claude. My best with the free brain: " + reply
+                reply = "Your PC is off, so I can't use the PC reasoning models. My best with the free brain: " + reply
             return reply
         return OFFLINE
 

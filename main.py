@@ -37,7 +37,8 @@ class _Tee:
 
 if config.LOG_FILE and __name__ == "__main__":
     sys.stdout = _Tee(sys.stdout, config.LOG_FILE)
-from audio import tts
+from audio import tts, recorder
+from brain import telemetry
 from audio.recorder import calibrate, chime, open_stream, record_until_silence
 from audio.stt import transcribe
 from audio.tts import speak
@@ -246,23 +247,48 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
     global last_ignored, asked_question
     last_ignored = False
     asked_question = False
-    clips = queue.Queue(maxsize=3)
+    sentences = queue.Queue(maxsize=2)
+    clips = queue.Queue(maxsize=2)
+    started_turn = time.perf_counter()
     interrupted = threading.Event()
     ui_events.stop_speaking.clear()
     ui_events.emit("status", "thinking")
 
-    def put(item):
+    def put(item, target=sentences):
         while not interrupted.is_set():
             try:
-                clips.put(item, timeout=0.2)
+                target.put(item, timeout=0.05)
                 return
             except queue.Full:
                 pass
 
+    def render():
+        # A single renderer preserves order and limits outstanding audio downloads.
+        try:
+            while not interrupted.is_set():
+                try:
+                    job = sentences.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if job is None or interrupted.is_set():
+                    break
+                line, progress, ready = job
+                try:
+                    clip = tts.synthesize(line)
+                except Exception as exc:
+                    print(f"[voice] using system voice after {type(exc).__name__}")
+                    clip = None
+                put((line, clip, progress, ready), clips)
+        finally:
+            put(None, clips)
+
+    def enqueue(line, progress=False):
+        put((line, progress, time.perf_counter()))
+
     def produce():
         count = 0
         # Long tools get short spoken updates ("Working on it, sir.") in between.
-        skills.set_progress_handler(lambda line: put((line, tts.synthesize(line), "progress")))
+        skills.set_progress_handler(lambda line: enqueue(line, True))
         try:
             extra = {k: v for k, v in (("followup", followup), ("note", note)) if v}
             for sentence in think_stream(text, **extra):
@@ -270,19 +296,19 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
                     break
                 count += 1
                 # Start the voice now; the text is shown when it starts playing.
-                put((sentence, tts.synthesize(sentence)))
+                enqueue(sentence)
             if count == 0 and followup and not interrupted.is_set():
                 global last_ignored
                 last_ignored = True   # not for him: say nothing
             elif count == 0 and not interrupted.is_set():
                 # Never leave him hanging in silence.
                 msg = "Sorry, sir, I lost my train of thought. Could you say that again?"
-                put((msg, tts.synthesize(msg)))
+                enqueue(msg)
         except Exception as e:
             print(f"[brain error] {e}")
             if count == 0:
                 msg = "I'm having trouble reaching my servers, sir."
-                put((msg, tts.synthesize(msg)))
+                enqueue(msg)
         finally:
             skills.set_progress_handler(None)
             put(None)
@@ -298,6 +324,7 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
         watcher = threading.Thread(target=watch_for_interrupt, args=(stream, stop_watch, on_wake), daemon=True)
         watcher.start()
 
+    threading.Thread(target=render, daemon=True).start()
     threading.Thread(target=produce, daemon=True).start()
     first = True
     spoken = []  # what he actually got to say, for the history if he's cut off
@@ -309,12 +336,16 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
                 continue
             if item is None:
                 break
-            sentence, clip = item[0], item[1]
-            is_progress = len(item) > 2  # "One moment, sir." etc.: not part of the reply
+            sentence, clip, is_progress, ready = item  # "One moment, sir." etc.: not part of the reply
             if first:
                 ui_events.emit("status", "speaking")
             if first and t_heard is not None:
-                print(f"[time] reply started {time.perf_counter() - t_heard:.1f}s after you stopped talking")
+                def report():
+                    now = time.perf_counter()
+                    print(f"[time] first output: text {(ready-started_turn)*1000:.0f} ms, "
+                          f"voice queue to output {(now-ready)*1000:.0f} ms, "
+                          f"input end to output {(now-t_heard)*1000:.0f} ms")
+                tts.on_output(report)
             first = False
             if ui_events.stop_speaking.is_set():
                 interrupted.set()
@@ -336,14 +367,17 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
                 spoken.append(heard_part(sentence, time.perf_counter() - started)
                               if interrupted.is_set() else sentence)
     finally:
+        tts.on_output(None)
+        interrupted_on_exit = interrupted.is_set()
+        interrupted.set()  # unblock both queues even if playback raised
         if watcher is not None:
             stop_watch.set()
             watcher.join(timeout=1)
             stream.stop()
-    if interrupted.is_set():
+    if interrupted_on_exit:
         print("[interrupted]")
         clip_last_reply(" ".join(p for p in spoken if p))
-    return interrupted.is_set()
+    return interrupted_on_exit
 
 
 WORDS_PER_SECOND = 2.6  # roughly how fast he talks
@@ -395,7 +429,7 @@ def _start_extras():
     """The parts that don't need to be ready for the first "Hey Klaus": started
     in the background once he's online, each timed in the log."""
     for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
-                        ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
+                        ("room readings", telemetry.start), ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),
                         ("my files index", skills.my_files.start),
@@ -431,7 +465,6 @@ def main():
 
     mic_ok = True
     try:
-        from audio import recorder
         mic_ok = recorder.check_mic()
     except Exception as e:
         print(f"[mic] check failed: {e}")
@@ -505,7 +538,10 @@ def main():
             # Pause the mic while we transcribe, think and speak, so stale
             # audio (and Klaus's own voice) doesn't pile up in the buffer.
             stream.stop()
-            t_heard = time.perf_counter()
+            recorded = time.perf_counter()
+            t_heard = recorded if typed is not None else (recorder.last_voice_time() or recorded)
+            if typed is None:
+                print(f"[time] last detected speech to recording stop {(recorded-t_heard)*1000:.0f} ms")
 
             if typed is not None:
                 text = typed.strip()
@@ -524,7 +560,7 @@ def main():
                     need_wake = True
                 stream.start()
                 continue
-            print(f"You: {text}  [{'typed' if typed is not None else f'stt {time.perf_counter() - t_heard:.1f}s'}]")
+            print(f"You: {text}  [{'typed' if typed is not None else f'stt {(time.perf_counter() - recorded)*1000:.0f} ms'}]")
             ui_events.emit("you", text)
 
             in_conversation = (not need_wake or named_last) and typed is None

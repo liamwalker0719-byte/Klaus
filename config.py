@@ -47,7 +47,7 @@ BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "ope
 # qwen3.5:9b: about 7 GB, tool use and vision, fits the RTX 4070 Ti (12 GB) with room for context.
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
-OLLAMA_MODELS = ["qwen3.5:9b"]
+OLLAMA_MODELS = [os.getenv("KLAUS_OLLAMA_MODEL", "").strip() or "qwen3.5:9b"]
 OLLAMA_THINK = False                     # True = let the model "think" first (smarter, but many seconds slower)
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
@@ -107,7 +107,7 @@ LOCAL_MODEL = ""                         # KLAUS: off, Ollama is already the mai
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.
 # Setup: install Ollama (ollama.com/download), then `ollama pull llama3.2:3b`.
-OFFLINE_MODEL = "qwen3.5:9b"
+OFFLINE_MODEL = OLLAMA_MODELS[0]
 OFFLINE_MODE = False                     # True = act as if the internet is down (for testing)
 BACKUP_MINUTES = 15                      # after Claude fails, use the backup this long before retrying Claude
 MAX_HISTORY_TURNS = 10                   # conversation memory (pairs)
@@ -132,7 +132,7 @@ FACTS_IN_PROMPT = 25                     # past this many saved facts, only the 
 USER_NAME = os.getenv("KLAUS_USER_NAME", "")
 PERSONA = (
     f"You are Klaus, {USER_NAME + chr(39) + 's' if USER_NAME else 'his'} friendly helper who lives in his room and PC: warm, relaxed, a bit British. You talk like a real "
-    "person, never like an assistant or a film butler. Short, casual sentences with contractions. "
+    "person, never like an assistant reading a script. Use the selected speaking style. "
     "Being helpful comes first: answer every question directly and correctly, the answer first. Every question "
     "is a fair one, however simple: never refuse, scold, mock or lecture him, and never tell him to look it up "
     "himself. A light joke is fine only after the answer, and only when he's clearly joking too. "
@@ -168,7 +168,7 @@ SYSTEM_PROMPT = (
 # Personality and voice. These are the defaults; he can change them by voice
 # ("be more casual", "talk faster", "call me boss"), saved in memory/settings.json.
 STYLE = "butler"                         # butler, casual, brief, formal, playful
-REPLY_LENGTH = "normal"                  # short, normal, long
+REPLY_LENGTH = "short"                   # short, normal, long
 CALL_ME = "sir"                          # how Klaus addresses you; "nothing" for no title
 VOICE_SPEED = 1.0                        # 0.7 (slower) to 1.5 (faster)
 VOICE = "jarvis"                         # a name from VOICES below
@@ -283,7 +283,10 @@ APPS = {
 CLAUDE_CODE_PROJECTS = {"jarvis": os.path.dirname(os.path.abspath(__file__))}
 CLAUDE_CODE_PERMISSION_MODE = "acceptEdits"   # may edit files; asks (so skips) anything riskier
 CLAUDE_CODE_TIMEOUT_MINUTES = 30
-# "Think hard": one hard question to Claude through Claude Code, on his Claude plan (asks first).
+# "Think hard": one subscription client per question. Explicit voice requests override auto.
+THINK_PROVIDER = os.getenv("KLAUS_THINK_PROVIDER", "auto").strip().lower()
+CODEX_MODEL = os.getenv("KLAUS_CODEX_MODEL") or "gpt-6.2-sol"
+CODEX_DEEP_MODEL = os.getenv("KLAUS_CODEX_DEEP_MODEL") or "gpt-6.3-astra"
 CLAUDE_THINK_MODEL = "auto"    # "auto" = Opus for deep/multi-step, Haiku for quick facts, else Sonnet
                                # (saying "ask Opus ..." picks one); or fix it: "opus", "sonnet", "haiku", "" = default
 CLAUDE_THINK_TIMEOUT = 100     # seconds; the room hub waits 120 s for the PC
@@ -345,9 +348,10 @@ SILENCE_SECONDS = 0.6                    # pause that ends your sentence (raise 
 # a finished sentence ends after SMART_TURN_SILENCE, a mid-thought pause
 # ("I want to... um") waits up to SMART_TURN_MAX_SILENCE. Off = SILENCE_SECONDS only.
 SMART_TURN = True
-SMART_TURN_SILENCE = 0.3
+SMART_TURN_SILENCE = 0.24
 SMART_TURN_MAX_SILENCE = 2.0
-SMART_TURN_MIN_SPEECH = 0.5                # seconds of speech before Smart Turn may end the turn
+SMART_TURN_SHORT_PAUSE = 1.2             # cap for brief commands only
+SMART_TURN_MIN_SPEECH = 0.32                # seconds of speech before Smart Turn may end the turn
 SMART_TURN_MODEL_URL = "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx"
 SPEAKER_DROP = 0.35                      # sound quieter than this share of your voice is background (raise if chatter keeps him listening)
 MAX_RECORD_SECONDS = 30
@@ -372,7 +376,7 @@ WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # so "breadboard" isn't heard as "bare book". Add your own here, or say
 # "Klaus, learn the word ..." (saved in memory/vocab.json). Canvas class names are added too.
 STT_WORDS = [
-    "Klaus", "breadboard", "Arduino", "ESP32", "Raspberry Pi", "resistor", "capacitor", "inductor",
+    "Klaus", "ChatGPT", "Codex", "Claude", "breadboard", "Arduino", "ESP32", "Raspberry Pi", "resistor", "capacitor", "inductor",
     "multimeter", "oscilloscope", "soldering", "op-amp", "MOSFET", "BJT", "diode", "Zener", "transistor",
     "Thevenin", "Norton", "Kirchhoff", "KVL", "KCL", "Ohm's law", "phasor", "impedance", "reactance",
     "inductance", "capacitance", "RLC", "RMS", "time constant", "microfarad", "nanofarad", "picofarad",

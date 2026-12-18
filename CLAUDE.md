@@ -38,6 +38,12 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
   (the owner allowed this on 2026-12-03) and says what it merged. Don't merge if a test fails that the
   change broke.
 - Run the tests (`python -m pytest -q tests`) before opening a PR and say what failed.
+- Second opinion from Codex: when the owner's PC folder (E:\Klaus) is attached to the session and the
+  `codex` CLI is installed there (signed in with his ChatGPT plan), have Codex review each change before
+  merging, read-only: `codex exec --sandbox read-only "Review the changes on this branch against main for
+  bugs and broken behaviour. List real problems only."` (check `codex exec --help` if the flags differ).
+  Fix what it finds that's real, and tell the owner what it said. Where it can't run (no attached PC, or
+  Codex not installed), say so in one line and carry on.
 - The Pi runs Raspberry Pi OS Trixie (Debian 13, Python 3.13), so Pi/hub code doesn't need to stay Python 3.8 compatible.
 - Never push to the upstream repo (yadgv/Jarvis). Pulling ideas or fixes from it is fine.
 - The owner is an electrical engineering student. When a task involves engineering or math theory

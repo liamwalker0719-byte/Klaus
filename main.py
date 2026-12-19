@@ -11,6 +11,7 @@ from datetime import datetime
 
 import startup  # noqa: F401  (first, so its clock starts at launch)
 import config
+import govee  # noqa: E402  (look for the lights at start-up)
 import ui_events
 
 
@@ -394,7 +395,8 @@ def _token_summary():
 def _start_extras():
     """The parts that don't need to be ready for the first "Hey Klaus": started
     in the background once he's online, each timed in the log."""
-    for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
+    for name, start in (("Govee lights", lambda: govee.warm(config.GOVEE_API_KEY)),
+                        ("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
                         ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),

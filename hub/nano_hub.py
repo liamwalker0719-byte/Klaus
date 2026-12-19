@@ -2035,6 +2035,7 @@ class Hub:
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
+        govee.warm(self.brain.keys().get("GOVEE_API_KEY"))   # find the lights now, so the first command is quick
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
         self.alarm_button = alarm_clock.start_button(self.alarm_stop.set, log,

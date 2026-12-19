@@ -242,3 +242,38 @@ def test_kill_the_lights(said):
                                          ("turn on the lights", ("on", None))])
 def test_his_light_phrases(said, found):
     assert govee.parse(said) == found
+
+
+def test_old_light_list_answers_at_once(monkeypatch):
+    """A list older than LIGHTS_FRESH is used straight away; the 2-second scan runs in the background."""
+    import threading
+    monkeypatch.delenv("GOVEE_IP", raising=False)
+    monkeypatch.setattr(govee, "_lights", {"list": [BULB], "at": 0.0})
+    started, release = threading.Event(), threading.Event()
+
+    def slow_scan(wait=2.0):
+        started.set()
+        release.wait(2)
+        return [{"ip": "192.168.1.60", "device": "", "sku": "H6008"}]
+    monkeypatch.setattr(govee, "scan_all", slow_scan)
+    assert govee.devices() == [BULB]          # no waiting for the scan
+    assert started.wait(1)
+    release.set()
+    with govee._refresh_lock:                 # wait for the background look to finish
+        pass
+    assert [d["ip"] for d in govee.devices()] == ["192.168.1.60"]
+
+
+def test_empty_scan_keeps_known_lights(monkeypatch):
+    monkeypatch.delenv("GOVEE_IP", raising=False)
+    monkeypatch.setattr(govee, "_lights", {"list": [BULB], "at": 0.0})
+    monkeypatch.setattr(govee, "scan_all", lambda wait=2.0: [])
+    assert govee.devices(refresh=True) == [BULB]
+
+
+def test_lights_are_sent_at_the_same_time(monkeypatch):
+    import threading
+    _lights(monkeypatch, dict(BULB, ip=None), dict(STRIP, ip=None))
+    both = threading.Barrier(2, timeout=2)   # only passes if both cloud calls are running together
+    monkeypatch.setattr(govee, "cloud_send", lambda key, *a, dev=None: both.wait() is not None)
+    assert govee.control("off", key="k") == "Lights off, sir."

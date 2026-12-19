@@ -27,9 +27,11 @@ import json
 import os
 import re
 import socket
+import threading
 import time
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 SCAN_GROUP = ("239.255.255.250", 4001)
 LISTEN_PORT = 4002
@@ -221,6 +223,7 @@ def _legacy(action, value):
 ALL_WORDS = ("", "all", "every", "everything", "lights", "light", "all lights", "all the lights")
 _lights = {"list": [], "at": 0.0}
 LIGHTS_FRESH = 600       # seconds a scan stays good (an empty one: 60 s)
+_refresh_lock = threading.Lock()
 
 
 def _id(device):
@@ -229,10 +232,37 @@ def _id(device):
 
 def devices(key=None, refresh=False):
     """Every light Klaus can reach: [{"name", "sku", "device", "ip"}]. A light on the LAN gets its
-    ip (used first); the cloud adds the names from the Govee app and the lights without LAN."""
+    ip (used first); the cloud adds the names from the Govee app and the lights without LAN.
+    An old list is still answered at once while a fresh one is looked up in the background, so
+    a command never waits for the 2-second scan unless Klaus has never seen the lights."""
     age = time.time() - _lights["at"]
     if not refresh and age < (LIGHTS_FRESH if _lights["list"] else 60):
         return _lights["list"]
+    if _lights["list"] and not refresh:
+        warm(key, force=True)
+        return _lights["list"]
+    with _refresh_lock:
+        return _look_for_lights(key)
+
+
+def warm(key=None, force=False):
+    """Look for the lights in the background (at start-up, so the first command is quick too)."""
+    if not force and _lights["list"]:
+        return
+    if not _refresh_lock.acquire(blocking=False):
+        return   # already looking
+
+    def look():
+        try:
+            _look_for_lights(key)
+        except Exception as e:
+            _log("couldn't look for the lights:", e)
+        finally:
+            _refresh_lock.release()
+    threading.Thread(target=look, daemon=True, name="govee-scan").start()
+
+
+def _look_for_lights(key):
     fixed = [ip.strip() for ip in os.getenv("GOVEE_IP", "").split(",") if ip.strip()]
     lan = [{"ip": ip, "device": "", "sku": ""} for ip in fixed] if fixed else scan_all()
     out = []
@@ -249,6 +279,10 @@ def devices(key=None, refresh=False):
     for l in lan:
         if not any(d["ip"] == l["ip"] for d in out):
             out.append({"name": "", "sku": l["sku"], "device": l["device"], "ip": l["ip"]})
+    if not out and _lights["list"]:
+        # nothing answered this time (Wi-Fi blip, cloud down): keep the lights we knew, try again soon
+        _lights["at"] = time.time() - LIGHTS_FRESH + 60
+        return _lights["list"]
     _lights.update(list=out, at=time.time())
     return out
 
@@ -355,13 +389,12 @@ def control(action, value=None, key=None, target=None):
     chosen = pick(lights, target)
     if not chosen:
         return "I don't have a light called {}, sir.".format(target)
-    ok, failed = 0, 0
-    for light in chosen:
+    def send(light):
+        """True if this light took the command: LAN first, else the cloud."""
         if light.get("ip") and lan_send(*lan, ip=light["ip"]):
             if action in ("brightness", "colour", "kelvin"):
                 lan_send("turn", {"value": 1}, ip=light["ip"])
-            ok += 1
-            continue
+            return True
         if key and light.get("device"):
             dev = {"sku": light["sku"], "device": light["device"]}
             old = _legacy(action, value)
@@ -369,19 +402,26 @@ def control(action, value=None, key=None, target=None):
                 try:
                     cloud_send(key, "on_off", "powerSwitch", 1, dev=dev)   # a colour also means "on"
                     if legacy_send(key, *old, dev=dev):
-                        ok += 1
-                        continue
+                        return True
                 except Exception as e:
                     _log("older cloud API failed:", e)
             try:
                 if cloud_send(key, *cloud, dev=dev):
                     if action in ("brightness", "colour", "kelvin"):
                         cloud_send(key, "on_off", "powerSwitch", 1, dev=dev)
-                    ok += 1
-                    continue
+                    return True
             except Exception as e:
                 _log("cloud failed:", e)
-        failed += 1
+        return False
+
+    # Every light at once: a cloud light takes up to a second, so one after another added up.
+    if len(chosen) == 1:
+        results = [send(chosen[0])]
+    else:
+        with ThreadPoolExecutor(max_workers=min(8, len(chosen))) as pool:
+            results = list(pool.map(send, chosen))
+    ok = sum(results)
+    failed = len(results) - ok
     if not ok:
         return "The light didn't answer, sir." if len(chosen) == 1 else "The lights didn't answer, sir."
     reply = "{} {}, sir.".format(_label(target, len(chosen)), said)

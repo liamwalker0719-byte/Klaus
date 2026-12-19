@@ -47,7 +47,9 @@ BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "ope
 # qwen3.5:9b: about 7 GB, tool use and vision, fits the RTX 4070 Ti (12 GB) with room for context.
 OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
-OLLAMA_MODELS = ["qwen3.5:9b"]
+# Another model: pull it, then put OLLAMA_MODEL=<name> in .env (comma-separated for a backup order).
+# It must list "tools" under Capabilities in `ollama show <name>`: Klaus needs tool calls (lights, timers, apps).
+OLLAMA_MODELS = [m.strip() for m in (os.getenv("OLLAMA_MODEL") or "qwen3.5:9b").split(",") if m.strip()]
 OLLAMA_THINK = False                     # True = let the model "think" first (smarter, but many seconds slower)
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
@@ -107,7 +109,7 @@ LOCAL_MODEL = ""                         # KLAUS: off, Ollama is already the mai
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.
 # Setup: install Ollama (ollama.com/download), then `ollama pull llama3.2:3b`.
-OFFLINE_MODEL = "qwen3.5:9b"
+OFFLINE_MODEL = OLLAMA_MODELS[0]
 OFFLINE_MODE = False                     # True = act as if the internet is down (for testing)
 BACKUP_MINUTES = 15                      # after Claude fails, use the backup this long before retrying Claude
 MAX_HISTORY_TURNS = 10                   # conversation memory (pairs)

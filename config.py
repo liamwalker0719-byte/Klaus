@@ -100,11 +100,8 @@ OPENROUTER_MODELS = [
     "cohere/north-mini-code:free",         # backup choice
 ]
 # ("openrouter/free" picked whatever model was up, some took 30s+ and read tool output aloud.)
-# Optional free local model for easy questions (no tools needed), so they
-# cost nothing and work offline. Off when empty. To turn on: install Ollama
-# (ollama.com/download), run `ollama pull llama3.2:3b`, then set it here.
-# Anything harder, or anything it isn't sure of, still goes to Claude.
-LOCAL_MODEL = ""                         # KLAUS: off, Ollama is already the main brain; "" to turn off; or "qwen2.5:3b". Not installed = skipped (rests 5 min)
+# Optional faster Ollama model for short, tool-free questions. Leave unset to use the main model.
+LOCAL_MODEL = os.getenv("KLAUS_FAST_MODEL", "").strip()
 # With no internet, simple commands (time, timers, alarms, reminders, volume,
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.

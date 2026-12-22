@@ -904,3 +904,31 @@ def test_turn_blue_just_after_a_light_command(monkeypatch):
     assert hub._local("turn the lights on")[1]
     assert hub._local("turn blue") == ("Lights done, sir.", True)
     assert ran == [("on", None), ("colour", "blue")]
+
+
+def test_empty_pc_transcription_retries_local(monkeypatch):
+    import numpy as np
+    nano = _nano()
+    monkeypatch.setattr(nano, "PC_HEAR", lambda samples, short: "")
+    whisper = type("W", (), {"transcribe": lambda self, *a, **k:
+                             ([type("S", (), {"text": "Hey Klaus"})()], None)})()
+    monkeypatch.setattr(nano, "_local_whisper", whisper)
+    assert nano.transcribe(np.ones(1024, dtype=np.int16), {"GROQ_API_KEY": "unused"}, short=True) == "Hey Klaus"
+
+
+def test_ordinary_request_bounds_wake_wait(monkeypatch):
+    from unittest.mock import Mock
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc = Mock()
+    hub.pc.up.return_value = False
+    hub.waking = Mock()
+    hub.waking.is_alive.return_value = True
+    hub.voice = Mock()
+    hub.brain = Mock()
+    monkeypatch.setattr(nano, "online", lambda: True)
+    hub.brain.think.return_value = "From the Pi."
+    assert hub._remote("question") == "From the Pi."
+    hub.waking.join.assert_called_once_with(nano.REPLY_WAKE_WAIT)
+    assert nano.REPLY_WAKE_WAIT < nano.WAKE_WAIT
+    hub.pc.wake.assert_not_called()

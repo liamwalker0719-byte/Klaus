@@ -932,3 +932,28 @@ def test_ordinary_request_bounds_wake_wait(monkeypatch):
     hub.waking.join.assert_called_once_with(nano.REPLY_WAKE_WAIT)
     assert nano.REPLY_WAKE_WAIT < nano.WAKE_WAIT
     hub.pc.wake.assert_not_called()
+
+
+def test_no_free_brain_waits_for_the_whole_wake(monkeypatch):
+    """With no cloud key on the Pi the PC is the only brain: an 8 s wait would just fail the question."""
+    from unittest.mock import Mock
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc = Mock()
+    hub.pc.up.side_effect = [False, True]
+    hub.pc.ask.return_value = "From the PC."
+    hub.waking = Mock()
+    hub.waking.is_alive.return_value = True
+    hub.voice = Mock()
+    hub.brain = Mock()
+    hub.brain.keys.return_value = {}
+    monkeypatch.setattr(nano, "online", lambda: True)
+    assert hub._remote("question") == "From the PC."
+    hub.waking.join.assert_called_once_with(nano.WAKE_WAIT)
+
+    hub.waking = None                      # not woken yet: the wake itself gets the full wait too
+    hub.pc.up.side_effect = None
+    hub.pc.up.return_value = False
+    hub.pc.wake.return_value = True
+    assert hub._remote("question") == "From the PC."
+    assert hub.pc.wake.call_args.kwargs["wait"] == nano.WAKE_WAIT

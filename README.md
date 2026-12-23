@@ -661,3 +661,28 @@ hardware/      Arduino sketch Klaus talks to over USB
 skills/        tools Klaus can use (timers, weather, web search, memory)
 ```
 
+
+### Freefall screen questions on Windows
+
+In the Klaus Python 3.11+ virtual environment install the optional Freefall vision adapter and a local vision model:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install "freefall @ git+https://github.com/walidboulanouar/freefall.git@e96ce3ed220afd79c3b25bb93c0cb5041fa7dc53"
+ollama pull qwen3.5:9b
+```
+
+Say **“Klaus, use Freefall to look at my screen. Which build plate is selected?”** Klaus sends one frame of the primary display to Ollama on this PC and speaks the answer. This integration uses Freefall's image provider without a separate Freefall server or desktop input permissions. It does not click, require a cloud key, or replace the Pi wake word. Set `KLAUS_FREEFALL_MODEL` in `.env` to use another installed local vision model.
+
+### Tune voice speed on your PC
+
+With Ollama running, compare installed models before switching. For example:
+
+```powershell
+ollama pull qwen3.5:4b
+.\venv\Scripts\python.exe bench_voice.py qwen3.5:9b qwen3.5:4b
+ollama ps
+```
+
+The benchmark warms each model and prints the answers, first visible text delay and output tokens/second for three short prompts with an 8K context window. It does not measure a filled 8K history or microphone-to-speaker time. Choose a model that clears 30 tokens/s with answers you trust. Set `KLAUS_FAST_MODEL=qwen3.5:4b` in `.env` and restart to use it for easy standalone questions; a saved local-model switch in Settings must be on. The primary model for harder questions and tools still comes from `OLLAMA_MODEL`. Alternating two models that cannot stay loaded together can add a cold start.
+
+On the Pi, `journalctl -u jarvis-hub -f` shows the active wake detector at startup and `woken` on detection. If it reports “short phrases only”, place your trained `hey_klaus.onnx` in `~/.jarvis-hub/` and restart the service to use the dedicated detector. Normal questions now give the PC a short wake window before trying the hub fallback. An explicit “wake my PC” retains the longer boot wait.

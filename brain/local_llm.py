@@ -83,7 +83,8 @@ def failed(e: Exception):
 
 
 def target() -> dict:
-    return {"url": URL, "model": config.LOCAL_MODEL}
+    return {"url": URL, "model": config.LOCAL_MODEL, "max_tokens": 160, "timeout": (2, 15),
+            "extra": {} if getattr(config, "OLLAMA_THINK", False) else {"reasoning_effort": "none"}}
 
 
 def handed_off(text: str) -> bool:

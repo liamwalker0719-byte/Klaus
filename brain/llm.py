@@ -9,6 +9,7 @@ import anthropic
 import config
 from brain import auto_memory, backup, cache, local_llm, memory, network, offline, paid, providers, settings, usage
 import skills
+from skills import freefall_screen
 
 # The SDK's defaults (10 minute timeout, 2 retries) let one stuck request
 # freeze Klaus for up to half an hour; seen twice in jarvis.log on 25 Nov.
@@ -530,7 +531,8 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
                                             tuple(exclude) + _started(tools_used), history, target)
                     return
                 except Exception as e:
-                    if network.is_network_error(e) or (said and not _rate_limited(e)):
+                    # A stopped Ollama server says nothing about internet connectivity.
+                    if (name != "ollama" and network.is_network_error(e)) or (said and not _rate_limited(e)):
                         raise
                     providers.rest(target.get("rest_key") or target["model"], e)
                     errors.append(e)
@@ -946,16 +948,19 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     # Overheard chatter must never be able to switch him off.
     exclude = tuple(exclude_tools) + (("shut_down",) if followup or not _OFF_WORDS.search(request) else ())
     light = _light_note(note)
-    # Build the system prompt once per turn: Claude's thinking blocks are tied
-    # to it, so if the clock ticked over to a new minute between tool rounds the
-    # API rejected the second round ("Invalid signature in thinking block").
-    system = _system_prompt(user_text)
     said, tools_used = [], []
     source = {"kind": "model"}
 
     def turn():
         global _claude_off_until
         nonlocal asked, exclude
+        screen_question = freefall_screen.question(user_text)
+        if screen_question is not None:
+            reply = freefall_screen.answer(screen_question)
+            source["kind"] = "freefall"
+            said.append(reply)
+            yield reply
+            return
         game = skills.modes.quick(request) if light else None   # "yes" to "Want game mode on?"
         if game:
             source["kind"] = "no model"
@@ -1015,6 +1020,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 said.append(answer)
                 yield answer
                 return
+        # Local/direct answers skip memory retrieval. Multi-round tool calls share one prompt.
+        system = _system_prompt(user_text)
         try:
             yield from _chain(_already_done(asked, tools_used) if brief_now else asked, system, said, tools_used,
                               exclude)

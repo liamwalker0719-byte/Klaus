@@ -103,6 +103,7 @@ THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|
 WAKE_PC_ASK = re.compile(r"\b(?:turn|switch|power|boot) (?:on|up) (?:my |the )?(?:pc|computer|desktop)\b|"
                          r"\b(?:turn|switch|power|boot) (?:my |the )?(?:pc|computer|desktop) (?:on|up)\b|"
                          r"\bwake (?:up )?(?:my |the )?(?:pc|computer|desktop)(?: up)?\b", re.I)
+REPLY_WAKE_WAIT = 8  # a question while the PC sleeps, when a free brain on the Pi can answer instead
 WAKE_WAIT = 180   # seconds to wait for Klaus on the PC after the wake packet (from shut down: boot, log in, start)
 
 
@@ -1073,8 +1074,11 @@ def transcribe(samples, keys, short=False):
     if PC_HEAR is not None:
         try:
             text = PC_HEAR(samples, short)
-            if text is not None:
+            if text and text.strip():
                 return text
+            if text is not None:
+                log("PC transcription was empty; retrying on the Pi")
+                keys = {}  # retry locally, including when the PC heard only noise
         except Exception as e:
             log("PC didn't hear it:", e)
     if keys.get("GROQ_API_KEY"):
@@ -1759,15 +1763,23 @@ class Hub:
         self.waking = threading.Thread(target=self.pc.wake, daemon=True, name="wake-pc")
         self.waking.start()
 
+    def _wake_wait(self):
+        """How long a question waits for a sleeping PC: briefly when a free brain on the Pi can answer
+        instead, else the full WAKE_WAIT, because then the PC is the only brain there is."""
+        keys = getattr(getattr(self, "brain", None), "keys", None)
+        backup = keys is not None and any(keys().get(name) for name, _, _ in FREE)
+        return REPLY_WAKE_WAIT if backup and online() else WAKE_WAIT
+
     def _remote(self, text):
         up = self.pc.up()
         waking = getattr(self, "waking", None)
         if not up and waking is not None and waking.is_alive():   # woken when he called me: wait for it
             self.voice.say("Your PC is waking up, sir. One moment.")
-            waking.join(WAKE_WAIT)
+            waking.join(self._wake_wait())
             up = self.pc.up()
         elif not up and getattr(self.pc, "mac", lambda: None)():   # the PC does the thinking: wake it
-            up = self.pc.wake(said=lambda: self.voice.say("Waking your PC, sir. One moment."))
+            up = self.pc.wake(wait=self._wake_wait(),
+                              said=lambda: self.voice.say("Waking your PC, sir. One moment."))
         if up:
             reply = self.pc.ask(text)
             if reply is not None:
@@ -1929,6 +1941,7 @@ class Hub:
     def _converse(self, first, wait):
         """The first request (he said our name), then follow-ups while he keeps talking to us.
         Chatter to someone else is skipped without stretching the window."""
+        asked_to_repeat = False
         following = False  # True after our first reply: from then on, check who he's talking to
         deadline = time.time() + wait
         while True:
@@ -1956,6 +1969,14 @@ class Hub:
                 text = transcribe(samples, keys)
                 oled.show("thinking", text)
                 log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
+            if not text and not following and not asked_to_repeat:
+                # A wake and a recorded phrase, but neither recognizer got any words.
+                self.voice.say("I didn't catch that. Say it once more?")
+                self.mic.drain(0.2)
+                oled.show("listening")
+                asked_to_repeat = True
+                deadline = time.time() + wait
+                continue
             last = getattr(self, "last_reply", "")
             if following and not talking_to_me(text, last, self.brain.keys()):
                 log("(not for me, still listening)")
@@ -2017,7 +2038,8 @@ class Hub:
         spotter = NameSpotter()
         threading.Thread(target=self.pc.watch, daemon=True).start()  # find/pair with the PC, keep checking
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
-        log("listening for 'Klaus', 'Klaus' or 'Hey Jarvis'")
+        log("Hey Klaus detector:", "trained model + short phrases" if custom else "short phrases only",
+            "(Hey Jarvis detector is active)")
         note = updater.pop_note(UPDATE_STATE)
 
         def hello():   # in the background: making it on the Pi takes seconds, and the mic must keep being read
@@ -2054,7 +2076,10 @@ class Hub:
                 self.mic.drain(0.2)
             chunk = self.mic.read()
             level = loudness(chunk)
-            self.noise = 0.995 * self.noise + 0.005 * level
+            # Estimate the background without letting a loud word mask the next quiet one.
+            noise_sample = min(level, max(SPEECH_FLOOR, 2 * self.noise))
+            rate = 0.1 if noise_sample < self.noise else 0.005
+            self.noise += rate * (noise_sample - self.noise)
             recent = (recent + [level])[-20:]   # the last 1.6 s: the wake word, when the model spots it
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold

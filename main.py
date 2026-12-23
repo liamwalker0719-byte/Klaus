@@ -291,7 +291,8 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
     # Listen for "Hey Klaus" while he talks.
     stop_watch = threading.Event()
     watcher = None
-    if stream is not None and watch_for_interrupt and config.MODE == "wake" and config.BARGE_IN:
+    if (stream is not None and watch_for_interrupt and config.MODE == "wake" and config.BARGE_IN
+            and getattr(config, "PC_MIC", True)):
         def on_wake():
             interrupted.set()
             tts.stop()
@@ -468,6 +469,10 @@ def main():
                     already_woken = was_interrupted
                     conv_until = time.time() + conversation_seconds()
                     continue
+                if kind != "text" and not getattr(config, "PC_MIC", True):
+                    # Talk pressed (or he was cut off) while this PC's mic is off: nothing to record here.
+                    print("[the PC mic is off: talk through the desk mic, or type]")
+                    continue
                 room = room_context.start() if kind == "wake" else None
                 if kind != "text":
                     ducking.duck()  # music down while he listens and talks
@@ -487,6 +492,8 @@ def main():
                         need_wake, already_woken = True, True
                     continue
                 left = conv_until - time.time()
+                if not getattr(config, "PC_MIC", True):
+                    left = 0   # this PC's mic is off: no follow-ups heard here
                 if left <= 0.5:
                     print("[conversation over: quiet for a while; say the wake word to start again]")
                     need_wake = True

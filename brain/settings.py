@@ -44,7 +44,7 @@ def load() -> dict:
 # ---------- the Settings window (right-click the orb) ----------
 # Config values as config.py set them, so "on" can be put back after "off".
 _ATTRS = ("ASK_BEFORE_PAID", "WAKE_THRESHOLD", "WAKE_CHIME", "FOLLOWUP_SECONDS", "OFFLINE_MODE", "LOCAL_MODEL", "DUCK_APPS",
-          "ROOM_CONTEXT", "TELEGRAM_ON", "MORNING_BRIEFING", "TEMPERATURE_UNIT", "MIC_DEVICE")
+          "ROOM_CONTEXT", "TELEGRAM_ON", "MORNING_BRIEFING", "TEMPERATURE_UNIT", "MIC_DEVICE", "PC_MIC")
 _ORIGINAL = {a: getattr(config, a, None) for a in _ATTRS}
 _ORIGINAL["DUCK_APPS"] = list(_ORIGINAL["DUCK_APPS"] or [])
 _ORIGINAL["LOCAL_MODEL"] = _ORIGINAL["LOCAL_MODEL"] or ""
@@ -107,6 +107,7 @@ def app_defaults() -> dict:
         "offline_mode": bool(_orig("OFFLINE_MODE", False)),
         "local_model": bool(_ORIGINAL["LOCAL_MODEL"]),
         "mic": "",                     # a microphone's name; "" = config.py's MIC_DEVICE
+        "pc_mic": bool(_orig("PC_MIC", True)),   # off: only the Pi hub's desk mic hears him
         "ducking": bool(_ORIGINAL["DUCK_APPS"]),
         "room_mode": bool(_orig("ROOM_CONTEXT", False)),
         "telegram": bool(_orig("TELEGRAM_ON", True)),
@@ -218,7 +219,7 @@ def apply():
     s = app()
     plain = {"ask_paid": "ASK_BEFORE_PAID", "wake_chime": "WAKE_CHIME", "followup_seconds": "FOLLOWUP_SECONDS", "offline_mode": "OFFLINE_MODE",
              "room_mode": "ROOM_CONTEXT", "telegram": "TELEGRAM_ON", "morning_briefing": "MORNING_BRIEFING",
-             "temperature_unit": "TEMPERATURE_UNIT"}
+             "temperature_unit": "TEMPERATURE_UNIT", "pc_mic": "PC_MIC"}
     for key, attr in plain.items():
         if key in saved:
             setattr(config, attr, s[key])

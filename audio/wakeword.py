@@ -190,6 +190,13 @@ def wait_for_wake_word(stream, poll=None):
             if request:
                 return request
         data, _ = stream.read(CHUNK)
+        if not getattr(config, "PC_MIC", True):
+            # This PC's mic is switched off (orb menu): only the desk mic on the Pi hears him.
+            # Keep reading so the buffer doesn't fill, but don't listen to it.
+            hits = 0
+            if spotter is not None:
+                spotter.reset()
+            continue
         if config.ROOM_CONTEXT:
             _room.append(data[:, 0].copy())
         if spotter is not None:

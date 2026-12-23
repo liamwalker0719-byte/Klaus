@@ -13,7 +13,9 @@ looks like the violet core page (ui/klaus.html).
   on. Right-click > "Put the text panel back by the orb" undoes that.
 - Right-click the orb for: type a message, Settings (voice, colours, size,
   text box, wake word, microphone and more; saved for next time), move back
-  to the corner, quit. Click the panel to open the text box; Esc closes it.
+  to the corner, "Listen on this PC's mic" (untick it to talk only through the Pi hub's
+  desk mic; clicking the orb then opens the text box), quit. Click the panel to open the
+  text box; Esc closes it.
 - From any app: Ctrl+Alt+J types to him (again puts the box away), Ctrl+Alt+H
   shows or hides the whole text panel. Change them in Settings > Look.
 
@@ -333,6 +335,10 @@ class JarvisWidget:
         self.menu.add_command(label="Settings...", command=self.open_settings)
         self.menu.add_command(label="Move back to the corner", command=self.to_corner)
         self.menu.add_command(label="Put the text panel back by the orb", command=self.panel_by_orb)
+        # Off: only the Pi hub's desk mic hears him (no double answers while he sits at the PC).
+        self.pc_mic = tk.BooleanVar(value=bool(getattr(config, "PC_MIC", True)))
+        self.menu.add_checkbutton(label="Listen on this PC's mic", variable=self.pc_mic,
+                                  command=self.toggle_pc_mic)
         if IS_WINDOWS:
             import autostart
             self.autostart = tk.BooleanVar(value=autostart.is_on())
@@ -805,7 +811,21 @@ class JarvisWidget:
             self.root.after(10, self._rebuild)
 
     # ----- actions -----
+    def toggle_pc_mic(self):
+        on = bool(self.pc_mic.get())
+        try:
+            from brain import settings
+            settings.save({"pc_mic": on})   # saved for next time; also sets config.PC_MIC now
+        except Exception as e:
+            print(f"[gui] couldn't save the mic setting: {e}")
+        config.PC_MIC = on
+        print("[gui] " + ("Listening on this PC's mic again." if on else
+                          "This PC's mic is off: talk through the desk mic (or type)."))
+
     def talk(self):
+        if self.status == "idle" and not getattr(config, "PC_MIC", True):
+            self.open_typing()   # this PC's mic is off: clicking the orb types instead
+            return
         if self.status == "speaking":  # Stop
             ui_events.stop_speaking.set()
             tts = sys.modules.get("audio.tts")

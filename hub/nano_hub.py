@@ -103,7 +103,7 @@ THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|(?:ask|use) (?:claude|
 WAKE_PC_ASK = re.compile(r"\b(?:turn|switch|power|boot) (?:on|up) (?:my |the )?(?:pc|computer|desktop)\b|"
                          r"\b(?:turn|switch|power|boot) (?:my |the )?(?:pc|computer|desktop) (?:on|up)\b|"
                          r"\bwake (?:up )?(?:my |the )?(?:pc|computer|desktop)(?: up)?\b", re.I)
-REPLY_WAKE_WAIT = 8  # normal questions get a short wait; explicit PC wake commands keep the full wait
+REPLY_WAKE_WAIT = 8  # a question while the PC sleeps, when a free brain on the Pi can answer instead
 WAKE_WAIT = 180   # seconds to wait for Klaus on the PC after the wake packet (from shut down: boot, log in, start)
 
 
@@ -1763,15 +1763,23 @@ class Hub:
         self.waking = threading.Thread(target=self.pc.wake, daemon=True, name="wake-pc")
         self.waking.start()
 
+    def _wake_wait(self):
+        """How long a question waits for a sleeping PC: briefly when a free brain on the Pi can answer
+        instead, else the full WAKE_WAIT, because then the PC is the only brain there is."""
+        keys = getattr(getattr(self, "brain", None), "keys", None)
+        backup = keys is not None and any(keys().get(name) for name, _, _ in FREE)
+        return REPLY_WAKE_WAIT if backup and online() else WAKE_WAIT
+
     def _remote(self, text):
         up = self.pc.up()
         waking = getattr(self, "waking", None)
         if not up and waking is not None and waking.is_alive():   # woken when he called me: wait for it
             self.voice.say("Your PC is waking up, sir. One moment.")
-            waking.join(REPLY_WAKE_WAIT)
+            waking.join(self._wake_wait())
             up = self.pc.up()
         elif not up and getattr(self.pc, "mac", lambda: None)():   # the PC does the thinking: wake it
-            up = self.pc.wake(wait=REPLY_WAKE_WAIT, said=lambda: self.voice.say("Waking your PC, sir. One moment."))
+            up = self.pc.wake(wait=self._wake_wait(),
+                              said=lambda: self.voice.say("Waking your PC, sir. One moment."))
         if up:
             reply = self.pc.ask(text)
             if reply is not None:

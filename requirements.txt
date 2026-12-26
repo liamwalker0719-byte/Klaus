@@ -7,6 +7,7 @@ pyttsx3
 sounddevice
 numpy
 requests
+psutil                  # CPU and memory on the KLAUS page (ui_status.py)
 webrtcvad-wheels
 ddgs
 icalendar

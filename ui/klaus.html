@@ -1,13 +1,67 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KLAUS · Violet core</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KLAUS · Home</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#08060d;color:#eae2f7;font:14px Inter,Arial,sans-serif;height:100dvh;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between}header{top:5%;border-bottom:1px solid #372a42;padding-bottom:15px}strong{font-size:20px;letter-spacing:.25em}small,output{font:11px monospace;letter-spacing:.13em;color:#b8a6ca}output{display:flex;gap:9px;align-items:center}output:before{content:'';width:6px;height:6px;border-radius:50%;background:#cc93ff;box-shadow:0 0 9px #b963ff}footer{bottom:5%;gap:12px}nav{display:flex;gap:4px;padding:4px;border:1px solid #44334f;border-radius:9px;background:#100d16}button{color:#bcadc8;background:transparent;border:0;border-radius:5px;padding:9px 14px;cursor:pointer}button[aria-pressed=true]{color:#f2dfff;background:#443053}button:focus-visible{outline:2px solid #dfb5ff}@media(max-width:600px){footer{flex-direction:column-reverse}button{padding:8px}small{font-size:10px}}
-</style><canvas aria-label="Three-dimensional violet processor. Drag or use arrow keys to orbit." tabindex="0"></canvas><header><strong>KLAUS</strong><output>STANDBY</output></header><footer><small>DRAG TO ORBIT</small><nav aria-label="Preview assistant state"></nav></footer>
+:root{--bg:#08060d;--line:#2c2036;--text:#efe8f8;--soft:#b9aac8;--violet:#c08cff;--cyan:#3dfaff;--amber:#ff9529;--red:#ff7a7a;--green:#7ee2a8;--now:var(--violet)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",Inter,Arial,sans-serif;height:100dvh;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(230px,300px) minmax(0,1fr) minmax(230px,300px);gap:0 28px;padding:20px 28px}
+body[data-state=listening],body[data-state=speaking]{--now:var(--cyan)}body[data-state=thinking]{--now:var(--amber)}
+header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+strong{font-size:20px;letter-spacing:.22em}
+output{display:flex;gap:9px;align-items:center;font-weight:600;color:var(--now)}
+output:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--now)}
+#clock{margin-left:auto;text-align:right;font-size:20px;font-variant-numeric:tabular-nums}#clock span{color:var(--soft);font-size:15px;margin-right:12px}
+aside{overflow-y:auto;padding:18px 0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+section+section{margin-top:24px}
+h2{font-size:14px;font-weight:600;color:var(--soft);margin:0 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
+li b{font-weight:500;color:var(--violet);flex:0 0 74px;font-variant-numeric:tabular-nums}li div{min-width:0;overflow-wrap:anywhere}
+li small{display:block;color:var(--soft);font-size:13px}li.done{opacity:.5}li.off div{text-decoration:line-through}
+.none{color:var(--soft);margin:0}
+#alert{color:#1a0d00;background:var(--amber);border-radius:7px;padding:8px 12px;margin:0 0 18px;font-weight:600}
+main{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0}
+canvas{flex:1;width:100%;min-height:0;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#said{min-height:74px;max-height:128px;overflow-y:auto;margin:0 auto;width:min(620px,100%);scrollbar-width:thin}
+#said p{margin:0 0 5px}#said .you{color:var(--soft)}
+form{display:flex;gap:8px;width:min(620px,100%);margin:8px auto 14px}
+input{flex:1;min-width:0;font:inherit;color:inherit;background:#130e1a;border:1px solid #46355a;border-radius:8px;padding:10px 13px}input::placeholder{color:#a08fb2}
+button{font:inherit;color:var(--text);background:#1b1424;border:1px solid #3b2c4a;border-radius:8px;padding:9px 13px;cursor:pointer;white-space:nowrap}
+button:hover{background:#2a1e38;border-color:#634a7e}button:active{background:#3a2950}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#stop{color:var(--red)}
+.meter{padding:8px 0}.meter div{display:flex;justify-content:space-between}.meter span{color:var(--soft)}.meter b{font-weight:600;font-variant-numeric:tabular-nums}
+.meter svg{display:block;width:100%;height:30px;margin-top:4px}.meter polyline{fill:none;stroke:var(--violet);stroke-width:1.5;vector-effect:non-scaling-stroke}.meter .hot{color:var(--amber)}
+dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0}dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ok{color:var(--green)}.bad{color:var(--red)}
+footer{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}legend{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px}
+#note{margin-left:auto;color:var(--soft);font-size:13px;align-self:end}
+kbd{font:600 12px "Segoe UI",sans-serif;border:1px solid #46355a;border-radius:4px;padding:0 5px}
+@media(max-width:1000px){body{height:auto;min-height:100dvh;overflow:auto;grid-template:auto auto auto auto/1fr 1fr;padding:16px}main{grid-column:1/-1;grid-row:2;height:62dvh}footer{grid-row:3;padding-bottom:4px}aside{overflow:visible}#note{margin-left:0}}
+@media(max-width:560px){body{grid-template-columns:minmax(0,1fr)}aside+main+aside{padding-top:0}#clock span{display:none}}
+</style>
+<body data-state="standby">
+<header><strong>KLAUS</strong><output aria-live="polite">Standby</output><div id="clock"></div></header>
+<aside aria-label="Your day">
+<p id="alert" hidden></p>
+<section><h2>Today</h2><div id="today"><p class="none">Loading</p></div></section>
+<section><h2>Due this week</h2><div id="due"><p class="none">Loading</p></div></section>
+<section><h2>Timers and reminders</h2><div id="next"><p class="none">Loading</p></div></section>
+</aside>
+<main><canvas aria-label="Klaus's core. Drag or use the arrow keys to turn it." tabindex="0"></canvas>
+<div id="said" aria-live="polite"></div>
+<form><input aria-label="Type to Klaus" placeholder="Ask Klaus, or say “Hey Klaus”" maxlength="500" autocomplete="off"><button>Send</button><button type="button" id="talk">Talk</button><button type="button" id="stop">Stop</button></form></main>
+<aside aria-label="Telemetry">
+<section><h2>This PC</h2><div id="meters"></div></section>
+<section><h2>Klaus</h2><dl id="klaus"></dl></section>
+</aside>
+<footer id="keys"><span id="note"><kbd>/</kbd> type &nbsp; <kbd>T</kbd> talk &nbsp; <kbd>Esc</kbd> stop</span></footer>
 <script>
 const c=document.querySelector('canvas'),ctx=c.getContext('2d'),TAU=Math.PI*2,states=['Standby','Listening','Thinking','Speaking'];
 let state=0,yaw=.24,pitch=-.15,drag=null,seed=3271;
 function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-function setState(name){const i=states.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i<0)return false;state=i;document.querySelector('output').textContent=states[i].toUpperCase();document.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));return true}
-for(const s of states){const b=document.createElement('button');b.textContent=s;b.onclick=()=>setState(s);document.querySelector('nav').append(b)}setState('Standby');window.klaus=window.jarvis={setState};
+function setState(name){const i=states.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i<0)return false;state=i;document.querySelector('output').textContent=states[i];document.body.dataset.state=states[i].toLowerCase();return true}
+setState('Standby');window.klaus=window.jarvis={setState};
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.009;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag[1])*.009));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;
 c.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=({'ArrowLeft':-.12,'ArrowRight':.12}[e.key]||0);pitch+=({'ArrowUp':-.12,'ArrowDown':.12}[e.key]||0)}};
 const parts=[];
@@ -149,13 +203,74 @@ else{ctx.strokeStyle='hsla('+(263+23*s.ink)+',100%,'+(50+34*s.ink)+'%,'+(.12+fro
 }
 window.renderCore=render;function animate(t){render(t/1000);requestAnimationFrame(animate)}if(!location.search.includes('capture'))requestAnimationFrame(animate);else render(0);
 </script><script>
-// KLAUS link: when this page is served by klaus_ui.py, follow the voice loop's state live.
-// Opened as a plain file it stays a preview, with the state buttons.
-if(location.protocol.startsWith('http')){
- const hint=document.querySelector('small'),nav=document.querySelector('nav');
- const events=new EventSource('/events');
- events.onopen=()=>{hint.textContent='LINKED TO KLAUS · DRAG TO ORBIT';nav.style.display='none'};
- events.onmessage=e=>window.klaus.setState(e.data);
- events.onerror=()=>{hint.textContent='KLAUS OFFLINE · RECONNECTING';nav.style.display=''};
+// ---------- the page around the core ----------
+// Served by klaus_ui.py: his state comes live from /events, the rest from /api/status every 2 s.
+// Buttons say their line to Klaus, exactly as if it were spoken. Opened as a plain file it's a preview.
+const $=id=>document.getElementById(id),live=location.protocol.startsWith('http');
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const SHORTCUTS=[
+ ['Lights',['On','turn on the lights'],['Dim','dim the lights to 30'],['Off','turn off the lights']],
+ ['PC volume',['Down','turn the pc down'],['Up','turn the pc up'],['Mute','mute the pc']],
+ ['Pi volume',['Down','turn the pi down'],['Up','turn the pi up'],['Mute','mute the pi'],['Unmute','unmute the pi']],
+ ['Music',['Play / pause','pause'],['Next','next song']],
+ ['Ask',['Briefing','good morning'],['Weather',"what's the weather"],['25 min timer','set a 25 minute timer'],['Lock PC','lock the pc']]];
+async function send(body){
+ try{const r=await fetch('/api/do',{method:'POST',headers:{'X-Klaus':'1','Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw 0;return true}
+ catch{note('Klaus didn’t get that. Is he running?');return false}
 }
-</script></html>
+const keysHelp=[...$('note').childNodes].map(n=>n.cloneNode(true));let noteTimer;
+function note(text){$('note').textContent=text;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('note').replaceChildren(...keysHelp.map(n=>n.cloneNode(true))),4000)}
+for(const [name,...items] of SHORTCUTS){const f=el('fieldset');f.append(el('legend',name));
+ for(const [label,line] of items){const b=el('button',label);b.type='button';b.title='“'+line+'”';b.onclick=async()=>{if(await send({say:line}))note('Asked: “'+line+'”')};f.append(b)}
+ $('keys').insertBefore(f,$('note'))}
+const input=document.querySelector('input');
+document.querySelector('form').onsubmit=async e=>{e.preventDefault();const say=input.value.trim();if(say&&await send({say}))input.value=''};
+$('talk').onclick=()=>send({action:'talk'});$('stop').onclick=()=>send({action:'stop'});
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'){input.blur();send({action:'stop'});return}
+ if(e.target===input||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='/'){e.preventDefault();input.focus()}else if(e.key.toLowerCase()==='t'&&!$('talk').disabled)send({action:'talk'})});
+function tick(){const d=new Date();$('clock').replaceChildren(el('span',d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})),d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}
+tick();setInterval(tick,1000);
+
+function span(s){if(s<60)return s+' s';const m=Math.floor(s/60);if(m<60)return m+' min';const h=Math.floor(m/60);return h<24?h+' h '+m%60+' min':Math.floor(h/24)+' d '+h%24+' h'}
+function rows(box,data,empty,make){
+ if(!data)return;
+ if(data.error||!data.length)return box.replaceChildren(el('p',data.error||empty,'none'));
+ const ul=el('ul');for(const r of data.slice(0,8)){const x=make(r),li=el('li',null,x.cls||''),d=el('div',x.text);li.append(el('b',x.when));if(x.more)d.append(el('small',x.more));li.append(d);ul.append(li)}
+ box.replaceChildren(ul)}
+const past={},N=60;
+function meter(id,name,text,pct,hot){
+ let m=$('m-'+id);if(!m){m=el('div',null,'meter');m.id='m-'+id;const top=el('div');top.append(el('span',name),el('b'));m.append(top);
+  m.insertAdjacentHTML('beforeend','<svg viewBox="0 0 59 100" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg>');$('meters').append(m)}
+ const b=m.querySelector('b');b.textContent=text;b.className=hot?'hot':'';
+ const h=past[id]=(past[id]||[]).concat(pct).slice(-N);
+ m.querySelector('polyline').setAttribute('points',h.map((v,i)=>(N-h.length+i)+','+(98-.96*Math.max(0,Math.min(100,v)))).join(' '))}
+let saidWas='';
+function show(s){
+ const day=s.day||{},al=Array.isArray(day.alerts)?day.alerts:[];
+ $('alert').hidden=!al.length;$('alert').textContent=al.join('. ');
+ rows($('today'),day.error?{error:day.error}:day.today,'No classes today',r=>({when:r.time,text:r.title,more:r.cancelled?'Cancelled':r.where,cls:r.cancelled?'off':r.done?'done':''}));
+ rows($('due'),day.error?{error:day.error}:day.due,'Nothing due this week',r=>({when:r.when,text:r.title,more:r.course}));
+ rows($('next'),s.next,'Nothing set',r=>({when:span(r.left),text:r.label}));
+ const key=JSON.stringify(s.said);if(key!==saidWas){saidWas=key;$('said').replaceChildren(...s.said.slice(-4).map(([who,text])=>el('p',(who==='you'?'You: ':'')+text,who)));$('said').scrollTop=1e6}
+ if(s.pc){meter('cpu','Processor',s.pc.cpu+'%',s.pc.cpu,s.pc.cpu>90);const p=100*s.pc.mem_used_gb/s.pc.mem_total_gb;meter('mem','Memory',s.pc.mem_used_gb+' of '+Math.round(s.pc.mem_total_gb)+' GB',p,p>90)}
+ if(s.gpu){meter('gpu','Graphics card',s.gpu.load+'%, '+s.gpu.temp_c+' °C',s.gpu.load,s.gpu.temp_c>82);const p=100*s.gpu.mem_used_gb/s.gpu.mem_total_gb;meter('vram','Graphics memory',s.gpu.mem_used_gb+' of '+Math.round(s.gpu.mem_total_gb)+' GB',p,p>95)}
+ const pi=s.pi||{},use=s.use||{},dl=[
+  ['Room speaker (Pi)',pi.connected?'Connected':pi.paired?'Not answering':'Not paired',pi.connected?'ok':'bad'],
+  ['PC microphone',s.mic?'On':'Off'],['Brain',s.model||'None'],['Requests today',use.requests??'–'],
+  ['Usual reply time',use.requests?(use.median_ms/1000).toFixed(1)+' s':'–'],['Answered free',use.requests?use.free_pct+'%':'–'],
+  ['Free disk space',s.pc?s.pc.disk_free_gb+' GB':'–'],['Running for',span(s.up_s)]];
+ $('klaus').replaceChildren(...dl.flatMap(([k,v,c])=>[el('dt',k),el('dd',v,c)]));
+ $('talk').disabled=!s.mic;$('talk').title=s.mic?'':'This PC’s microphone is off'}
+window.klaus.show=show;
+if(live){
+ let up=true;
+ const lost=()=>{up=false;document.querySelector('output').textContent='Offline, reconnecting'};
+ const events=new EventSource('/events');
+ events.onmessage=e=>{up=true;window.klaus.setState(e.data)};
+ events.onerror=lost;
+ const refresh=async()=>{if(document.hidden)return;try{const r=await fetch('/api/status',{headers:{'X-Klaus':'1'}});if(r.ok)show(await r.json())}catch{if(up)lost()}};
+ refresh();setInterval(refresh,2000);document.addEventListener('visibilitychange',refresh)
+}
+</script></body></html>

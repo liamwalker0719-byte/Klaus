@@ -34,7 +34,7 @@ import config
 # wording ("not at the PC") made the model say it couldn't reach his computer.
 HUB_NOTE = ("[He said this to the room speaker (the Pi hub), so he may not be looking at the PC screen. You're "
             "still on his PC with all your tools: do what he asks as usual. Your reply is spoken on the room "
-            "speaker: keep it short.]\n")
+            "speaker: keep it short. Volume with no device named means the Pi's: device=pi.]\n")
 HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Klaus off
 # What the hub needs when the PC is off (brains, voice, Govee light, calendar, Gmail, Telegram): never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",
@@ -138,6 +138,20 @@ def heartbeat_once() -> bool:
             return r.status == 200
     except (OSError, ValueError):
         return False
+
+
+def hub_volume(args: dict):
+    """Change the Pi's own speaker volume ("turn the pi down", said to the PC). Its reply, or None."""
+    saved, hub = _load(), hub_address()
+    if not (saved.get("token") and hub):
+        return None
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/volume", data=json.dumps(args).encode(),
+                                 headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.loads(r.read()).get("reply") or None
+    except (OSError, ValueError):
+        return None
 
 
 def _heartbeat():

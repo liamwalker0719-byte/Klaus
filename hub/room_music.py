@@ -308,7 +308,7 @@ def set_volume(v):
     _volume = max(5, min(100, v))
     if not _ducked:
         _ipc("set_property", "volume", _volume)
-    return "Volume {}, sir.".format(_volume)
+    return "Music at {}%, sir.".format(_volume)   # not "Volume 55": the mic heard that as a command
 
 
 def duck(on):

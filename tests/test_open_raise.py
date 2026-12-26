@@ -1,4 +1,6 @@
 """Opening something already running brings it forward; a launch that shows nothing is reported."""
+import threading
+
 import pytest
 
 from skills import pc_control, quick_actions, timers
@@ -19,7 +21,9 @@ def pc(monkeypatch):
     monkeypatch.setattr(pc_control, "_start_apps",
                         lambda: {"spotify": r"shell:AppsFolder\Spotify", "calculator": r"shell:AppsFolder\Calc"})
     monkeypatch.setattr(pc_control.os, "startfile", seen["started"].append, raising=False)
-    monkeypatch.setattr(timers, "announce", seen["said"].append)
+    # Only what this test says: another test's launch check can still be running in the background.
+    monkeypatch.setattr(timers, "announce", lambda text: seen["said"].append(text)
+                        if threading.current_thread() is threading.main_thread() else None)
 
     class NoThread:   # run the launch check later, by hand
         def __init__(self, target, args, **k):

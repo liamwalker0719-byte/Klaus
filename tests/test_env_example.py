@@ -4,9 +4,10 @@ import re
 import config
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Windows folders the OS sets itself, not settings for .env.
+# Variables set by the system, not settings for .env.
 SYSTEM_VARS = {"APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "ProgramFiles",
-               "ProgramFiles(x86)", "ProgramData", "ProgramW6432"}
+               "ProgramFiles(x86)", "ProgramData", "ProgramW6432",
+               "PULSE_SINK"}  # and the hub picks this one itself (nano_hub.pulse_devices)
 
 
 def _vars_in_code():

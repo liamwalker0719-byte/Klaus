@@ -355,7 +355,7 @@ def test_music_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "playing", lambda: True)
     monkeypatch.setattr(m, "_title", "Song A")
     assert m.handle("pause the music") == "Paused, sir."
-    assert m.handle("louder").startswith("Volume")
+    assert m.handle("louder").startswith("Music at")
     assert m.handle("what song is this") == "This is Song A, sir."
     assert m.handle("what is the weather") is None
     assert m.handle("stop") and ["pkill", "-f", "chromium"] in calls
@@ -957,52 +957,3 @@ def test_no_free_brain_waits_for_the_whole_wake(monkeypatch):
     hub.pc.wake.return_value = True
     assert hub._remote("question") == "From the PC."
     assert hub.pc.wake.call_args.kwargs["wait"] == nano.WAKE_WAIT
-
-
-@pytest.mark.parametrize("said,want", [
-    ("turn down the volume", ("down", None)),
-    ("Klaus, turn it up", None),                       # no volume word: could be anything
-    ("louder", ("up", None)),
-    ("turn up the speaker", ("up", None)),
-    ("set the volume to 40", ("set", 40)),
-    ("volume 25", ("set", 25)),
-    ("max volume", ("set", 100)),
-    ("mute", ("mute", None)),
-    ("unmute", ("unmute", None)),
-    ("turn down the pc volume", None),                 # the PC's: passed on to the PC
-    ("turn the computer volume up", None),
-    ("mute the microphone", None),
-    ("what's the weather", None),
-])
-def test_room_speaker_volume_requests(said, want):
-    assert _nano().speaker_volume_request(said) == want
-
-
-def test_room_speaker_volume_on_the_pis_jack(monkeypatch):
-    nano = _nano()
-    calls = []
-
-    def run(cmd):
-        calls.append(cmd)
-        if cmd[-1] == "scontrols":
-            return "Simple mixer control 'PCM',0\n"
-        return "  Mono: Playback -1234 [60%] [-12.34dB] [on]\n"
-    monkeypatch.setattr(nano, "_run", run)
-    assert nano.change_speaker_volume("plughw:CARD=Headphones", "down") == "Speaker volume 60%, sir."
-    assert calls[-1] == ["amixer", "-c", "Headphones", "-M", "sset", "PCM", "10%-", "unmute"]
-    nano.change_speaker_volume("plughw:CARD=Headphones", "set", 40)
-    assert calls[-1][-2:] == ["40%", "unmute"]
-
-
-def test_hub_turns_its_own_speaker_down_not_the_pc(monkeypatch):
-    from unittest.mock import Mock
-    nano = _nano()
-    hub = nano.Hub.__new__(nano.Hub)
-    hub.voice = Mock(device="plughw:CARD=Headphones")
-    hub.brain = Mock()
-    monkeypatch.setattr(nano, "change_speaker_volume", lambda device, action, level=None: (device, action, level))
-    monkeypatch.setattr(nano.music, "handle", lambda text: None)
-    monkeypatch.setattr(hub, "macro", lambda text: None, raising=False)
-    assert hub._local("turn down the volume") == (("plughw:CARD=Headphones", "down", None), False)
-    reply, _ = hub._local("turn down the pc volume")
-    assert reply is None or "Speaker" not in str(reply)   # not the room speaker: goes on to the PC

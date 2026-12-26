@@ -74,6 +74,7 @@ Ones marked **(offline)** need no AI model and no internet.
 
 - "Hey Klaus" in your room: the PC Klaus answers if the PC is on, free cloud brains if not, and time/timers/lights with no internet.
 - "Lights off" from bed. **(offline)**
+- "Turn the Pi down", "turn the PC down", "set the PC volume to 30", "mute the Pi": either speaker, from either mic. With neither named, it's the one you're talking to.
 
 ## From your phone
 

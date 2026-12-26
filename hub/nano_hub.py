@@ -43,8 +43,10 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Klaus)
+import volume  # noqa: E402  (volume requests: the Pi's speaker or the PC's; shared with PC Klaus)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
+import pi_volume  # noqa: E402  (the Pi's own speaker volume)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
@@ -954,9 +956,11 @@ def pulse_devices():
         os.environ["PULSE_SOURCE"] = source
     # The desktop can leave the speakerphone muted or at 0% (then he's silent and hears only
     # silence, which Whisper turns into "you"): unmute both and turn them up.
-    for kind, name in (("sink", sink), ("source", source)):
+    # The speaker goes to the level he last chose (100% if he never did).
+    for kind, name, level in (("sink", sink, pi_volume.at_start()), ("source", source, 100)):
         if name:
-            for args in (["set-{}-mute".format(kind), name, "0"], ["set-{}-volume".format(kind), name, "100%"]):
+            for args in (["set-{}-mute".format(kind), name, "0"],
+                         ["set-{}-volume".format(kind), name, "{}%".format(level)]):
                 try:
                     subprocess.run(["pactl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
                 except (OSError, subprocess.SubprocessError):
@@ -1005,7 +1009,19 @@ class Mic:
             self.fails = 0
         return np.frombuffer(data, dtype=np.int16)
 
+    def flush(self, limit=3.0):
+        """Throw away what piled up while nobody was reading: all the time he talks, the mic's sound
+        (his own voice) waits in the pipe, and used to be heard afterwards as a new request.
+        Waiting sound reads instantly; once reads take time, we're hearing the room as it is now."""
+        end, live = time.monotonic() + limit, 0
+        while live < 2 and time.monotonic() < end:
+            t0 = time.monotonic()
+            self.read()
+            live += time.monotonic() - t0 > 0.03
+
     def drain(self, seconds):
+        """Skip to now, then `seconds` more (the tail of his voice in the room)."""
+        self.flush()
         for _ in range(int(seconds * RATE / CHUNK)):
             self.read()
 
@@ -1180,6 +1196,8 @@ def addressed(text, last_reply=""):
         return False
     said = re.sub(r"[^\w\s']", " ", (last_reply or "").lower()).split()
     words = t.split()
+    if len(words) >= 3 and words == said:   # his whole short reply, exactly
+        return False
     if said and len(words) >= 5:  # a run of his own reply, word for word: his voice coming back
         m = difflib.SequenceMatcher(None, words, said, autojunk=False).find_longest_match(0, len(words), 0, len(said))
         if m.size / len(words) > 0.7:
@@ -1584,6 +1602,8 @@ class Hub:
         mic_dev, spk_dev = devices()
         log("microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev, self.brain.keys, self.pc)
+        if "CARD=" in spk_dev:
+            pi_volume.card = spk_dev.split("CARD=")[1].split(",")[0]
         global PC_HEAR
         PC_HEAR = self.pc.hear
         self.mic = Mic(mic_dev)
@@ -1714,7 +1734,8 @@ class Hub:
             return calendar.suggest()
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             return self.report()
-        if WAKE_PC_ASK.search(text or ""):
+        # "Turn up the PC" while it's on is its volume; while it's off, it means wake it.
+        if WAKE_PC_ASK.search(text or "") and not (volume.parse(text) and self.pc.up()):
             if self.pc.up():
                 return "Your PC is already on, sir."
             if not self.pc.mac():
@@ -1739,7 +1760,7 @@ class Hub:
 
     def _local(self, part, after_light=False):
         """(reply, was it the light) for one command the hub can do itself; (None, False) if not."""
-        reply = self.macro(part) or music.handle(part)
+        reply = self.macro(part) or self._volume(part) or music.handle(part)
         if reply:
             return reply, False
         key = self.brain.keys().get("GOVEE_API_KEY")
@@ -1750,6 +1771,26 @@ class Hub:
             self.light_at = time.time()
             return govee.run(found, key), True
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
+
+    def _volume(self, part):
+        """"Turn the pi down" / "turn the pc down": the reply, or None if it isn't about volume. With neither
+        named: the music playing here, else the Pi's speaker ("the music" with none here: the PC's)."""
+        found = volume.parse(part)
+        if not found:
+            return None
+        where = found.get("device")
+        if not where and music.playing() and found["action"] in ("up", "down"):
+            step = found.get("amount") or 15
+            return music.set_volume(music._volume + (step if found["action"] == "up" else -step))
+        if where == "pc" or (not where and volume.about_music(part) and not music.playing()):
+            if not self.pc.up():
+                return "Your PC is off, sir."
+            reply = self.pc.ask(part)
+            if reply is None:
+                return "I couldn't reach your PC, sir."
+            self.via_pc = True
+            return reply or "Done, sir."
+        return pi_volume.run(found)
 
     def wake_early(self):
         """He called me and the PC is off: start waking it now, so it's coming up while he talks.
@@ -1878,6 +1919,7 @@ class Hub:
         self.alarm_stop.clear()
         music.stop_music()
         end = time.time() + alarm_clock.MAX_MINUTES * 60
+        pi_volume.loud_for_alarm()
         try:
             while time.time() < end:
                 if self.alarm_stop.is_set():
@@ -1906,6 +1948,7 @@ class Hub:
             else:
                 log("alarm: no answer for {} minutes, stopping".format(alarm_clock.MAX_MINUTES))
         finally:
+            pi_volume.after_alarm()
             self.alarm_stop.clear()
             oled.show("idle")
 
@@ -2059,7 +2102,7 @@ class Hub:
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         govee.warm(self.brain.keys().get("GOVEE_API_KEY"))   # find the lights now, so the first command is quick
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
-                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
+                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, volume=pi_volume.run)
         self.alarm_button = alarm_clock.start_button(self.alarm_stop.set, log,
                                                      env_keys().get("HUB_ALARM_BUTTON_PIN"))
         threading.Thread(target=self.alarm_watch, daemon=True, name="alarm").start()

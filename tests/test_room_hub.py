@@ -355,7 +355,7 @@ def test_music_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "playing", lambda: True)
     monkeypatch.setattr(m, "_title", "Song A")
     assert m.handle("pause the music") == "Paused, sir."
-    assert m.handle("louder").startswith("Volume")
+    assert m.handle("louder").startswith("Music at")
     assert m.handle("what song is this") == "This is Song A, sir."
     assert m.handle("what is the weather") is None
     assert m.handle("stop") and ["pkill", "-f", "chromium"] in calls

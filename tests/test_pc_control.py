@@ -7,8 +7,8 @@ def test_windows_keys(monkeypatch):
     pressed = []
     monkeypatch.setattr(pc_control, "IS_WINDOWS", True)
     monkeypatch.setattr(pc_control, "_press", lambda key, times=1: pressed.append((key, times)))
-    assert skills.run("set_volume", {"action": "up", "amount": 20}) == "Volume up 20%."
-    assert skills.run("set_volume", {"action": "set", "level": 30}) == "Volume set to 30%."
+    assert skills.run("set_volume", {"action": "up", "amount": 20}) == "Raised the PC by 20%, sir."
+    assert skills.run("set_volume", {"action": "set", "level": 30}) == "PC at 30%, sir."
     assert pressed[-2:] == [("volume_down", 50), ("volume_up", 15)]
     assert skills.run("media", {"action": "pause"}) == "Done."
     assert pressed[-1] == ("play_pause", 1)

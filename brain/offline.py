@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 import config
 import govee
 import skills
+import volume
 
 # Tools that work with no internet.
 OFFLINE_TOOLS = (
@@ -197,22 +198,9 @@ def _command(t: str, macros: bool = True):
                 return "set_reminder", {"text": what, "when": when.strftime("%Y-%m-%dT%H:%M")}
         return None
 
-    if re.search(r"\bunmute\b|\bmute\b", t) and not re.search(r"\bmic", t):
-        return "set_volume", {"action": "mute"}
-    if re.search(r"\b(?:max(?:imum)?|full) (?:the )?volume\b|\bvolume (?:to |at |all the way )?(?:max(?:imum)?|full|100)\b|"
-                 r"\b(?:max|crank) it(?: up)?$", t):
-        return "set_volume", {"action": "set", "level": 100}
-    if re.search(r"\bhalf (?:the )?volume\b|\bvolume (?:to |at )?half\b", t):
-        return "set_volume", {"action": "set", "level": 50}
-    level = re.search(r"\bvolume (?:to |at )?(\d{1,3})\b|\b(?:set|put|turn) (?:the )?volume (?:to|at) (\d{1,3})\b", t)
-    if level:
-        return "set_volume", {"action": "set", "level": min(100, int(level.group(1) or level.group(2)))}
-    if re.search(r"\b(?:volume up|turn (?:it|the volume|the music) up|louder|turn up the (?:volume|music)|"
-                 r"(?:raise|increase) the volume)\b", t):
-        return "set_volume", {"action": "up"}
-    if re.search(r"\b(?:volume down|turn (?:it|the volume|the music) down|quieter|softer|"
-                 r"turn down the (?:volume|music)|(?:lower|decrease) the volume)\b", t):
-        return "set_volume", {"action": "down"}
+    loud = volume.parse(t)   # "volume down", "turn the pi down", "set the pc volume to 30"
+    if loud:
+        return "set_volume", loud
 
     if re.fullmatch(r"(?:pause|resume|unpause|play|stop)(?: (?:the )?(?:music|song|track|it|playback))?", t):
         return "media", {"action": "stop" if t.startswith("stop") else "play_pause"}

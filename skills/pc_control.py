@@ -405,22 +405,28 @@ def close_app(a):
 def set_volume(a):
     action = (a.get("action") or "").lower()
     level = a.get("level")
+    if (a.get("device") or "").lower() == "pi":
+        import room_hub
+        return room_hub.hub_volume({k: a[k] for k in ("action", "amount", "level") if a.get(k) is not None}) \
+            or "I couldn't reach the Pi, sir."
+    # The replies aren't volume commands themselves: the room mic once heard "Volume down 10%"
+    # from the speaker and did it again and again.
     if IS_WINDOWS:
-        if action == "mute":
+        if action in ("mute", "unmute"):
             _press("volume_mute")
-            return "Toggled mute."
+            return "Toggled the PC's sound, sir."
         if action in ("up", "down"):
             steps = max(1, int(a.get("amount", 10)) // VOLUME_STEP)
             _press("volume_" + action, steps)
-            return f"Volume {action} {steps * VOLUME_STEP}%."
+            return f"{'Raised' if action == 'up' else 'Lowered'} the PC by {steps * VOLUME_STEP}%, sir."
         if action == "set" and level is not None:
             level = max(0, min(100, int(level)))
             _press("volume_down", 50)  # to zero, then up to the level
             _press("volume_up", round(level / VOLUME_STEP))
-            return f"Volume set to {level}%."
+            return f"PC at {level}%, sir."
         return "Say up, down, mute, or set with a level."
     # Linux / Pi
-    if action == "mute":
+    if action in ("mute", "unmute"):
         ok = _run(["amixer", "-q", "sset", "Master", "toggle"])
     elif action in ("up", "down"):
         ok = _run(["amixer", "-q", "sset", "Master", f"{int(a.get('amount', 10))}%{'+' if action == 'up' else '-'}"])
@@ -470,12 +476,13 @@ SKILLS = [
     },
     {
         "name": "set_volume",
-        "description": "Change the computer's speaker volume.",
+        "description": "Change the speaker volume of his PC, or of the Raspberry Pi (the room speaker / hub).",
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["up", "down", "set", "mute"],
-                           "description": "mute toggles mute"},
+                "action": {"type": "string", "enum": ["up", "down", "set", "mute", "unmute"],
+                           "description": "on the PC, mute and unmute both toggle"},
+                "device": {"type": "string", "enum": ["pc", "pi"], "description": "Which speaker (default pc)"},
                 "amount": {"type": "integer", "description": "Percent for up/down (default 10)"},
                 "level": {"type": "integer", "description": "0-100, for set"},
             },

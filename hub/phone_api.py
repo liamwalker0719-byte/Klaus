@@ -71,7 +71,7 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
+def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, volume=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -144,6 +144,17 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
                     self.rfile.read(min(n, MAX_BODY))
                 ok = bool(pc_alive) and pc_alive(self.headers.get("X-Hub-Token", ""), self.client_address[0])
                 return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
+            if self.path.partition("?")[0] == "/volume":  # PC Klaus: "turn the pi down" (its pairing token)
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > MAX_BODY:
+                    return self.send_error(413)
+                raw = self.rfile.read(n)
+                if not (volume and pc_alive and pc_alive(self.headers.get("X-Hub-Token", ""), self.client_address[0])):
+                    return self._send({"error": "not paired"}, 401)
+                try:
+                    return self._send({"reply": volume(dict(json.loads(raw or b"{}")))})
+                except (ValueError, TypeError):
+                    return self.send_error(400)
             if self.path.partition("?")[0] != "/ask":
                 return self.send_error(404)
             if not self._authorized():
@@ -180,12 +191,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, volume=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, volume))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

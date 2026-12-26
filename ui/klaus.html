@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KLAUS · Home</title>
 <style>
-:root{--bg:#08060d;--line:#2c2036;--text:#efe8f8;--soft:#b9aac8;--violet:#c08cff;--cyan:#3dfaff;--amber:#ff9529;--red:#ff7a7a;--green:#7ee2a8;--now:var(--violet)}
+:root{--bg:#08060d;--line:#372a42;--text:#eae2f7;--soft:#b8a6ca;--violet:#cc93ff;--field:#100d16;--edge:#44334f;--focus:#dfb5ff;--cyan:#3dfaff;--amber:#ff9529;--red:#ff7a7a;--green:#7ee2a8;--now:var(--violet)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",Inter,Arial,sans-serif;height:100dvh;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(230px,300px) minmax(0,1fr) minmax(230px,300px);gap:0 28px;padding:20px 28px}
 body[data-state=listening],body[data-state=speaking]{--now:var(--cyan)}body[data-state=thinking]{--now:var(--amber)}
@@ -23,11 +23,11 @@ canvas{flex:1;width:100%;min-height:0;display:block;touch-action:none;cursor:gra
 #said{min-height:74px;max-height:128px;overflow-y:auto;margin:0 auto;width:min(620px,100%);scrollbar-width:thin}
 #said p{margin:0 0 5px}#said .you{color:var(--soft)}
 form{display:flex;gap:8px;width:min(620px,100%);margin:8px auto 14px}
-input{flex:1;min-width:0;font:inherit;color:inherit;background:#130e1a;border:1px solid #46355a;border-radius:8px;padding:10px 13px}input::placeholder{color:#a08fb2}
+input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--field);border:1px solid var(--edge);border-radius:8px;padding:10px 13px}input::placeholder{color:#a08fb2}
 button{font:inherit;color:var(--text);background:#1b1424;border:1px solid #3b2c4a;border-radius:8px;padding:9px 13px;cursor:pointer;white-space:nowrap}
 button:hover{background:#2a1e38;border-color:#634a7e}button:active{background:#3a2950}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #stop{color:var(--red)}
 .meter{padding:8px 0}.meter div{display:flex;justify-content:space-between}.meter span{color:var(--soft)}.meter b{font-weight:600;font-variant-numeric:tabular-nums}
 .meter svg{display:block;width:100%;height:30px;margin-top:4px}.meter polyline{fill:none;stroke:var(--violet);stroke-width:1.5;vector-effect:non-scaling-stroke}.meter .hot{color:var(--amber)}
@@ -36,7 +36,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0}dt{color:va
 footer{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;gap:12px 26px;align-items:end}
 fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}legend{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px}
 #note{margin-left:auto;color:var(--soft);font-size:13px;align-self:end}
-kbd{font:600 12px "Segoe UI",sans-serif;border:1px solid #46355a;border-radius:4px;padding:0 5px}
+kbd{font:600 12px "Segoe UI",sans-serif;border:1px solid var(--edge);border-radius:4px;padding:0 5px}
 @media(max-width:1000px){body{height:auto;min-height:100dvh;overflow:auto;grid-template:auto auto auto auto/1fr 1fr;padding:16px}main{grid-column:1/-1;grid-row:2;height:62dvh}footer{grid-row:3;padding-bottom:4px}aside{overflow:visible}#note{margin-left:0}}
 @media(max-width:560px){body{grid-template-columns:minmax(0,1fr)}aside+main+aside{padding-top:0}#clock span{display:none}}
 </style>

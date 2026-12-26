@@ -200,3 +200,11 @@ def test_local_model_is_not_waited_on_for_a_minute(monkeypatch):
     with pytest.raises(requests.ConnectionError):
         list(backup.stream_round([{"role": "user", "content": "hi"}], target=offline.target()))
     assert seen["timeout"][0] <= 2 and seen["timeout"][1] <= 30
+
+
+def test_pc_volume_named_is_still_the_volume():
+    """The room hub passes "the PC volume" on; the PC treats it as its own volume."""
+    assert cmd("turn down the pc volume") == ("set_volume", {"action": "down", "device": "pc"})
+    assert cmd("turn the computer volume up") == ("set_volume", {"action": "up", "device": "pc"})
+    assert cmd("set the pc volume to 40") == ("set_volume", {"action": "set", "level": 40, "device": "pc"})
+    assert cmd("lower the volume on my computer") == ("set_volume", {"action": "down", "device": "pc"})

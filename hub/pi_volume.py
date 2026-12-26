@@ -13,7 +13,7 @@ import subprocess
 FILE = os.path.join(os.path.expanduser("~/.jarvis-hub"), "volume.json")
 STEP = 10
 LOWEST = 10   # as far as "turn it down" goes: at 0 he couldn't be heard any more ("set it to 0" and "mute" still can)
-MIXERS = ("Master", "PCM", "Headphone", "Speaker")
+MIXERS = ("Master", "PCM", "Headphone", "Speaker", "Digital")
 card = None   # the ALSA card of the speaker, when PulseAudio isn't used
 
 
@@ -31,10 +31,12 @@ def _sink():
 
 
 def _amixer(*value):
+    """Set (or, with no value, read) the card's volume control: amixer's output, or None. -M: the percent as heard."""
     for name in MIXERS:
-        if _run(["amixer", "-q"] + (["-c", card] if card else []) + ["sset", name] + list(value)) is not None:
-            return True
-    return False
+        out = _run(["amixer"] + (["-c", card] if card else []) + ["-M", "sset" if value else "sget", name] + list(value))
+        if out is not None:
+            return out
+    return None
 
 
 def saved():
@@ -51,17 +53,22 @@ def at_start():
 
 
 def level():
-    m = re.search(r"(\d+)%", _run(["pactl", "get-sink-volume", _sink()]) or "")
-    return min(100, int(m.group(1))) if m else saved()
+    """How loud it really is now (what was saved, if that can't be read)."""
+    for read in (lambda: _run(["pactl", "get-sink-volume", _sink()]), _amixer):
+        m = re.search(r"(\d+)%", read() or "")
+        if m:
+            return min(100, int(m.group(1)))
+    return saved()
 
 
 def _set(value):
-    return _run(["pactl", "set-sink-volume", _sink(), "{}%".format(value)]) is not None or _amixer("{}%".format(value))
+    return (_run(["pactl", "set-sink-volume", _sink(), "{}%".format(value)]) is not None
+            or _amixer("{}%".format(value)) is not None)
 
 
 def _mute(on):
     return (_run(["pactl", "set-sink-mute", _sink(), "1" if on else "0"]) is not None
-            or _amixer("mute" if on else "unmute"))
+            or _amixer("mute" if on else "unmute") is not None)
 
 
 def _save(value):
@@ -94,11 +101,17 @@ def run(args):
     return "Pi at {}%, sir.".format(new)
 
 
+_before_alarm = None
+
+
 def loud_for_alarm():
     """The wake-up alarm must be heard even if he turned the Pi down or muted it."""
+    global _before_alarm
+    _before_alarm = level()
     _mute(False)
     _set(100)
 
 
 def after_alarm():
-    _set(at_start())
+    if _before_alarm is not None:
+        _set(max(LOWEST, _before_alarm))

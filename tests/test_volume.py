@@ -32,13 +32,18 @@ from tests.test_room_hub import _nano, _talking_hub
     ("turn the pi down to 30", {"action": "set", "level": 30, "device": "pi"}),
     ("mute the pi", {"action": "mute", "device": "pi"}),
     ("unmute the pc", {"action": "unmute", "device": "pc"}),
+    ("louder", {"action": "up"}),
+    ("turn up the speaker", {"action": "up"}),
+    ("turn the room speaker down", {"action": "down", "device": "pi"}),
+    ("volume 25", {"action": "set", "level": 25}),
+    ("turn the volume all the way up", {"action": "set", "level": 100}),
     ("max volume on the pc", {"action": "set", "level": 100, "device": "pc"}),
 ])
 def test_what_he_asked(said, want):
     assert volume.parse(said) == want
 
 
-@pytest.mark.parametrize("said", ["turn on the pc", "turn the lights down", "mute my mic", "set an alarm on the pi",
+@pytest.mark.parametrize("said", ["turn on the pc", "turn the lights down", "mute my mic", "mute the microphone", "what's the weather", "set an alarm on the pi",
                                   "what is the volume of a sphere", "turn it down to 20 degrees", "shut down the pc",
                                   "open the pi app", "set the pc to sleep", "hello"])
 def test_not_volume(said):
@@ -120,14 +125,39 @@ def test_pi_level_is_kept_and_never_silent_after_a_restart(monkeypatch, tmp_path
     assert state["level"] == 30
 
 
-def test_amixer_when_there_is_no_pulseaudio(monkeypatch, tmp_path):
+def test_amixer_on_the_pis_jack(monkeypatch, tmp_path):
+    """No PulseAudio: the real level of the jack is read, not assumed to be 100%."""
     nano = _nano()
-    ran = []
+    ran, state = [], {"level": 60}
+
+    def run(a):
+        ran.append(a)
+        if a[0] != "amixer" or "PCM" not in a:
+            return None
+        if a[-1].endswith("%"):
+            state["level"] = int(a[-1][:-1])
+        return "  Mono: Playback -1234 [{}%] [-12.34dB] [on]".format(state["level"])
     monkeypatch.setattr(nano.pi_volume, "FILE", str(tmp_path / "volume.json"))
     monkeypatch.setattr(nano.pi_volume, "card", "Headphones")
-    monkeypatch.setattr(nano.pi_volume, "_run", lambda a: ran.append(a) or ("" if a[0] == "amixer" and "PCM" in a else None))
-    assert nano.pi_volume.run({"action": "down"}) == "Pi at 90%, sir."
-    assert ["amixer", "-q", "-c", "Headphones", "sset", "PCM", "90%"] in ran
+    monkeypatch.setattr(nano.pi_volume, "_run", run)
+    assert nano.pi_volume.run({"action": "down"}) == "Pi at 50%, sir."
+    assert ["amixer", "-c", "Headphones", "-M", "sset", "PCM", "50%"] in ran
+    nano.pi_volume.loud_for_alarm()
+    assert state["level"] == 100
+    nano.pi_volume.after_alarm()
+    assert state["level"] == 50
+
+
+def test_turn_it_down_after_the_lights_is_the_lights(monkeypatch, tmp_path):
+    nano = _nano()
+    state = _fake_pactl(nano, monkeypatch, tmp_path)
+    monkeypatch.setattr(nano, "light_follow_up", lambda t: ("dim", None))
+    hub, _ = _hub(nano)
+    hub.light_at = time.time()
+    assert hub._volume("turn it down") is None and state["level"] == 100
+    assert hub._volume("turn the volume down") == "Pi at 90%, sir."
+    hub.light_at = 0
+    assert hub._volume("turn it down") == "Pi at 80%, sir."
 
 
 def test_no_reply_is_itself_a_volume_command(monkeypatch, tmp_path):

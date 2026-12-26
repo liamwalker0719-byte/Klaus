@@ -3,7 +3,7 @@
 Shared by PC Klaus (brain/offline.py) and the room hub (hub/nano_hub.py). Standard library only."""
 import re
 
-_PI = r"(?:(?:raspberry )?(?:pi|pie)(?:'?s)?|room (?:hub|speaker)(?:'?s)?|hub(?:'?s)?)"
+_PI = r"(?:(?:raspberry )?(?:pi|pie)(?:'?s)?|room(?: (?:hub|speaker)(?:'?s)?)?|hub(?:'?s)?)"
 _PC = r"(?:p ?c(?:'?s)?|computer(?:'?s)?|desktop(?:'?s)?|laptop(?:'?s)?)"
 _DEV = r"(?:" + _PI + r"|" + _PC + r")"
 _THE = r"(?:the |my |your )?"
@@ -19,7 +19,7 @@ _UNMUTE = re.compile(r"\bunmute\b")
 _MUTE = re.compile(r"\bmute\b")
 _MAX = re.compile(r"\b(?:max(?:imum)?|full) " + _THE + r"(?:" + _DEV + r" )?volume\b|"
                   r"\bvolume" + _ON_DEV + r" (?:to |at |all the way )?(?:max(?:imum)?|full)\b|"
-                  r"\bturn " + _THING + r" all the way up\b|\bturn " + _THING + r" (?:up )?to (?:the )?max(?:imum)?\b|"
+                  r"\b(?:turn " + _THING + r"|volume" + _ON_DEV + r") all the way up\b|\bturn " + _THING + r" (?:up )?to (?:the )?max(?:imum)?\b|"
                   r"\b(?:max|crank) (?:it|" + _NAMED + r")(?: up)?$")
 _HALF = re.compile(r"\bhalf " + _THE + r"(?:" + _DEV + r" )?volume\b|\bvolume" + _ON_DEV + r" (?:to |at )?half\b|"
                    r"\b(?:set|put|turn) " + _NAMED + r" (?:(?:up|down) )?(?:to|at) half\b")
@@ -46,6 +46,11 @@ def device(text):
 
 def about_music(text):
     return bool(re.search(r"\bmusic\b", _plain(text)))
+
+
+def vague(text):
+    """Only "it" or "that", no word for the sound or a speaker: just after a light command, he means the lights."""
+    return not re.search(r"\b(?:" + _DEV + r"|" + _NOUN + r"|louder|quieter|softer|mute|unmute)\b", _plain(text))
 
 
 def parse(text):

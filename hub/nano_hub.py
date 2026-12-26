@@ -1760,7 +1760,7 @@ class Hub:
 
     def _local(self, part, after_light=False):
         """(reply, was it the light) for one command the hub can do itself; (None, False) if not."""
-        reply = self.macro(part) or self._volume(part) or music.handle(part)
+        reply = self.macro(part) or self._volume(part, after_light) or music.handle(part)
         if reply:
             return reply, False
         key = self.brain.keys().get("GOVEE_API_KEY")
@@ -1772,12 +1772,15 @@ class Hub:
             return govee.run(found, key), True
         return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
 
-    def _volume(self, part):
+    def _volume(self, part, after_light=False):
         """"Turn the pi down" / "turn the pc down": the reply, or None if it isn't about volume. With neither
         named: the music playing here, else the Pi's speaker ("the music" with none here: the PC's)."""
         found = volume.parse(part)
         if not found:
             return None
+        if (volume.vague(part) and light_follow_up(part)
+                and (after_light or time.time() - getattr(self, "light_at", 0) < LIGHT_FOLLOW)):
+            return None   # "turn it down" just after a light command: the lights
         where = found.get("device")
         if not where and music.playing() and found["action"] in ("up", "down"):
             step = found.get("amount") or 15

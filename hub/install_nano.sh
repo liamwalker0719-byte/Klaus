@@ -36,13 +36,13 @@ mkdir -p "$HOME/.jarvis-hub"
 # Old pins for the Nano's Python 3.8; newer Pythons (Raspberry Pi OS Bookworm 3.11, Trixie 3.13)
 # take current versions, since the old ones have no builds for them.
 if "$VENV/bin/python" -c 'import sys; exit(sys.version_info < (3, 11))'; then
-  NEW=1; "$VENV/bin/pip" install -q --prefer-binary numpy requests tqdm onnxruntime scipy scikit-learn
+  NEW=1; PILLOW="Pillow"; "$VENV/bin/pip" install -q --prefer-binary numpy requests tqdm onnxruntime scipy scikit-learn
 else
-  NEW=""; "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
+  NEW=""; PILLOW="Pillow<11"; "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
 fi
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
-"$VENV/bin/pip" install -q --prefer-binary $([ -n "$NEW" ] && echo Pillow || echo "Pillow<11") smbus2 || echo "   (OLED screen packages didn't install)"
+"$VENV/bin/pip" install -q --prefer-binary "$PILLOW" smbus2 || echo "   (OLED screen packages didn't install)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
 mkdir -p "$HOME/.jarvis-hub/bin"

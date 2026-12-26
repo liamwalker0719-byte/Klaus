@@ -39,6 +39,7 @@ import config  # noqa: E402
 config.MODE = "enter"  # main.py then skips loading the wake-word model
 config.SMART_TURN = False  # tests that want it patch audio.smart_turn
 config.DUCK_APPS = []
+config.KLAUS_UI_OPEN = False  # tests that run main's startup would open real windows
 config.AUTO_MEMORY = False  # tests that want it turn it on
 config.ASK_BEFORE_PAID = False  # tests that want the "use Claude?" question turn it on
 config.BACKGROUND_TASKS = False  # tests that want background jobs turn them on

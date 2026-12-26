@@ -13,7 +13,8 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
 - **Govee lights** over LAN control (govee.py). **Bambu X2D** printer: read its status over local MQTT.
 
 ## What's built (Dec 2026)
-- **Interface:** `ui/klaus.html` (the animated core), served and driven by `klaus_ui.py` on localhost:47400.
+- **Interface:** `ui/klaus.html` (the animated core, the day, shortcut buttons, telemetry), served and driven by
+  `klaus_ui.py` on localhost:47400 with data from `ui_status.py`. Opens only on "Klaus, open up", one window at a time.
 - **Brain:** Ollama `qwen3.5:9b` first (thinking off for voice, `OLLAMA_THINK`); "think hard" sends
   hard questions to Claude Code (`skills/claude_code.py`).
 - **Lights:** `govee.py` controls every Govee light by name or group ("strips purple", "ceiling off");

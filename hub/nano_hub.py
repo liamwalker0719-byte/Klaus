@@ -494,6 +494,97 @@ def fixed_command(text, speak=None, now=None, keys=None):
     return None
 
 
+# ---------- the room speaker's volume ----------
+# Said to the hub, "turn down the volume" means the speaker in the room; naming the PC ("turn down
+# the PC volume", "computer volume up") passes it on to the PC, as before.
+_PC_WORDS = re.compile(r"\b(?:pc|computer|desktop|laptop|windows)\b")
+_VOLUME_WORDS = re.compile(r"\b(?:volume|louder|quieter|softer|mute|unmute|speakers?)\b")
+_SPEAKER = r"(?:speakers?|room|pi|hub)"
+SPEAKER_STEP = 10   # % per "turn it down", like the PC
+
+
+def speaker_volume_request(text):
+    """("up" | "down" | "mute" | "unmute" | "set", level) for the room speaker, or None: not about the
+    volume, or about the PC's."""
+    t = _clean(text)
+    if not _VOLUME_WORDS.search(t) or _PC_WORDS.search(t):
+        return None
+    if re.search(r"\b(?:mic|microphone)\b", t):
+        return None
+    if re.search(r"\bunmute\b", t):
+        return "unmute", None
+    if re.search(r"\bmute\b", t):
+        return "mute", None
+    if re.search(r"\b(?:max(?:imum)?|full) (?:the )?volume\b|\bvolume (?:to |at |all the way )?(?:max(?:imum)?|full|100)\b"
+                 r"|\bvolume all the way up\b", t):
+        return "set", 100
+    if re.search(r"\bhalf (?:the )?volume\b|\bvolume (?:to |at )?half\b", t):
+        return "set", 50
+    m = re.search(r"\bvolume (?:to |at )?(\d{1,3})\b|\b(?:set|put|turn) (?:the )?(?:" + _SPEAKER +
+                  r" )?volume (?:to|at) (\d{1,3})\b", t)
+    if m:
+        return "set", min(100, int(m.group(1) or m.group(2)))
+    if re.search(r"\b(?:louder|volume up|turn (?:it|that|the volume|the " + _SPEAKER + r"(?: volume)?) up|"
+                 r"turn up the (?:volume|" + _SPEAKER + r")|(?:raise|increase) the (?:" + _SPEAKER + r" )?volume)\b", t):
+        return "up", None
+    if re.search(r"\b(?:quieter|softer|volume down|turn (?:it|that|the volume|the " + _SPEAKER + r"(?: volume)?) down|"
+                 r"turn down the (?:volume|" + _SPEAKER + r")|(?:lower|decrease) the (?:" + _SPEAKER + r" )?volume)\b", t):
+        return "down", None
+    return None
+
+
+def _run(cmd):
+    """A command's output ("" if it failed)."""
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _alsa_control(card):
+    """The speaker's volume control on an ALSA card (the Pi's jack calls it "PCM")."""
+    names = re.findall(r"Simple mixer control '([^']+)'", _run(["amixer"] + (["-c", card] if card else []) + ["scontrols"]))
+    for want in ("PCM", "Master", "Speaker", "Headphone", "Digital"):
+        if want in names:
+            return want
+    return names[0] if names else None
+
+
+def _percent(output):
+    m = re.search(r"(\d{1,3})%", output or "")
+    return int(m.group(1)) if m else None
+
+
+def change_speaker_volume(device, action, level=None):
+    """Turn the room speaker up, down, to a level, or mute it. The spoken reply."""
+    if device == "pulse":
+        sink = _pulse_sink or "@DEFAULT_SINK@"
+        if action in ("mute", "unmute"):
+            _run(["pactl", "set-sink-mute", sink, "1" if action == "mute" else "0"])
+        else:
+            now = _percent(_run(["pactl", "get-sink-volume", sink]))
+            now = 100 if now is None else now
+            new = level if action == "set" else now + (SPEAKER_STEP if action == "up" else -SPEAKER_STEP)
+            _run(["pactl", "set-sink-mute", sink, "0"])
+            _run(["pactl", "set-sink-volume", sink, "{}%".format(max(0, min(100, new)))])
+        got = _percent(_run(["pactl", "get-sink-volume", sink]))
+    else:
+        m = re.search(r"CARD=([^,]+)", device or "")
+        card = m.group(1) if m else None
+        control = _alsa_control(card)
+        if not control:
+            return "I can't find a volume control for the speaker, sir."
+        change = {"mute": ["mute"], "unmute": ["unmute"], "up": ["{}%+".format(SPEAKER_STEP), "unmute"],
+                  "down": ["{}%-".format(SPEAKER_STEP), "unmute"], "set": ["{}%".format(level), "unmute"]}[action]
+        got = _percent(_run(["amixer"] + (["-c", card] if card else []) + ["-M", "sset", control] + change))
+    if action == "mute":
+        return "Speaker muted, sir."
+    if got is None:
+        return "I couldn't change the speaker volume, sir."
+    log("speaker volume", got)
+    return "Speaker volume {}%, sir.".format(got)
+
+
 def _say_duration(secs):
     parts = []
     for name, size in (("hour", 3600), ("minute", 60), ("second", 1)):
@@ -923,6 +1014,9 @@ def find_card(kind=None):
     return usb or (jack if kind == "playback" else None)
 
 
+_pulse_sink = None   # the speaker PulseAudio plays on, once pulse_devices() picked it
+
+
 def pulse_devices():
     """When the desktop's PulseAudio is running it holds the EMEET ("Device or resource busy"),
     so go through it: point its default speaker and mic at the EMEET and use ALSA's "pulse" device."""
@@ -949,6 +1043,8 @@ def pulse_devices():
     sink = pick(sinks, wants=("emeet", "usb", "bcm2835", "headphones", "analog"))
     source = pick(sources, skip_monitor=True)
     if sink:
+        global _pulse_sink
+        _pulse_sink = sink
         os.environ["PULSE_SINK"] = sink
     if source:
         os.environ["PULSE_SOURCE"] = source
@@ -1742,6 +1838,9 @@ class Hub:
         reply = self.macro(part) or music.handle(part)
         if reply:
             return reply, False
+        volume = speaker_volume_request(part)   # the room speaker; "the PC volume" goes on to the PC
+        if volume:
+            return change_speaker_volume(getattr(self.voice, "device", None), *volume), False
         key = self.brain.keys().get("GOVEE_API_KEY")
         found = govee.parse(part)
         if not found and (after_light or time.time() - getattr(self, "light_at", 0) < LIGHT_FOLLOW):

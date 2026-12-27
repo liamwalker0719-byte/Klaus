@@ -104,7 +104,7 @@ def test_other_questions_go_to_the_local_model_with_offline_tools(llm, no_wifi, 
     use_plan(llm, monkeypatch, lambda m: pytest.fail("Claude was asked while offline"))
     assert list(llm.think_stream("cancel the pasta timer")) == ["Cancelled your pasta timer, sir."]
     target, excluded = seen[0]
-    assert target["model"] == config.OFFLINE_MODEL and "localhost" in target["url"]
+    assert target["model"] == config.OFFLINE_MODEL and "127.0.0.1" in target["url"]
     assert "get_weather" in excluded and "use_computer" in excluded
     assert "cancel_timer" not in excluded
 

@@ -28,7 +28,7 @@ FREE = {
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY", "MISTRAL_MODELS"),
     "github": ("https://models.github.ai/inference/chat/completions", "GITHUB_MODELS_TOKEN", "GITHUB_MODELS"),
     # KLAUS: the local model on the PC (Ollama's OpenAI-style endpoint).
-    "ollama": (getattr(config, "OLLAMA_URL", "http://localhost:11434/v1/chat/completions"), "OLLAMA_KEY",
+    "ollama": (getattr(config, "OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions"), "OLLAMA_KEY",
                "OLLAMA_MODELS"),
 }
 _empty = {}    # key -> how many empty replies in a row (rests grow: 2 min, 8 min, 32 min, 1 h)
@@ -74,6 +74,9 @@ def rest(key, e: Exception):
         seconds = min(3600, 120 * 4 ** (_empty[key] - 1))
     else:
         seconds = 60
+        if key.startswith("ollama:") and "timed out" in text:
+            from brain import warm
+            warm.poke()   # still loading, and giving up cancelled the load: start it again now
     if seconds:
         _resting[key] = time.monotonic() + seconds
     print(f"[brain] {key} failed ({str(e)[:140]}); "

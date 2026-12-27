@@ -129,12 +129,18 @@ def _pi():
             "connected": bool(seen) and time.time() - seen < 3 * room_hub.HEARTBEAT_EVERY}
 
 
+def _printer():
+    import bambu
+    return bambu.snapshot()
+
+
 def snapshot() -> dict:
     with _lock:
         said = [list(x) for x in _said]
     return {"up_s": int(time.time() - STARTED), "mic": bool(getattr(config, "PC_MIC", True)),
             "model": (getattr(config, "OLLAMA_MODELS", None) or [""])[0], "said": said,
             "pc": _every("pc", 1.5, _pc), "gpu": _every("gpu", 2, _gpu), "pi": _every("pi", 2, _pi),
+            "printer": _every("printer", 2, _printer),
             "use": _every("use", 10, _use), "next": _every("next", 1, _coming_up) or [], "day": _day()}
 
 

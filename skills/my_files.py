@@ -76,9 +76,9 @@ def _db():
 # ---------- embeddings ----------
 
 def _ollama_base():
-    url = getattr(config, "LOCAL_MODEL_URL", "http://localhost:11434/v1/chat/completions")
+    url = getattr(config, "LOCAL_MODEL_URL", "http://127.0.0.1:11434/v1/chat/completions")
     m = re.match(r"(https?://[^/]+)", url)
-    return m.group(1) if m else "http://localhost:11434"
+    return m.group(1) if m else "http://127.0.0.1:11434"
 
 
 def _ollama(texts, query=False):

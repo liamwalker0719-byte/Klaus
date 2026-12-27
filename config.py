@@ -31,6 +31,10 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 # Govee light cloud key (free; only if LAN Control is off). See govee.py.
 GOVEE_API_KEY = os.getenv("GOVEE_API_KEY")
+# Bambu 3D printer, read over the home network (bambu.py). Only the access code is needed.
+BAMBU_ACCESS_CODE = os.getenv("BAMBU_ACCESS_CODE")
+BAMBU_IP = os.getenv("BAMBU_IP")            # only if Klaus can't find it by himself
+BAMBU_SERIAL = os.getenv("BAMBU_SERIAL")    # only with more than one Bambu printer at home
 if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or os.getenv("CEREBRAS_API_KEY")
         or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")):
     print("[setup] No cloud brain key found, so Klaus only has Ollama on this PC.\n"
@@ -45,12 +49,14 @@ if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or 
 BRAIN_ORDER = ["ollama", "groq", "cerebras", "gemini", "mistral", "github", "openrouter", "claude"]
 # Ollama on this PC (ollama.com/download, then `ollama pull qwen3.5:9b`). Tried in order.
 # qwen3.5:9b: about 7 GB, tool use and vision, fits the RTX 4070 Ti (12 GB) with room for context.
-OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://localhost:11434/v1/chat/completions"
+# (127.0.0.1, not "localhost": Windows tries IPv6 first for that name, which cost 2 s on every request.)
+OLLAMA_URL = os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434/v1/chat/completions"
 OLLAMA_KEY = "ollama"                    # Ollama ignores it; it just marks Ollama as set up
 # Another model: pull it, then put OLLAMA_MODEL=<name> in .env (comma-separated for a backup order).
 # It must list "tools" under Capabilities in `ollama show <name>`: Klaus needs tool calls (lights, timers, apps).
 OLLAMA_MODELS = [m.strip() for m in (os.getenv("OLLAMA_MODEL") or "qwen3.5:9b").split(",") if m.strip()]
 OLLAMA_THINK = False                     # True = let the model "think" first (smarter, but many seconds slower)
+OLLAMA_KEEP_WARM = True                  # keep the model on the graphics card (about 6 GB) so answers start at once; not in game mode
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
 KLAUS_UI_PORT = 47400                    # http://localhost:47400/

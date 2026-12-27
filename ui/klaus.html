@@ -256,11 +256,11 @@ function show(s){
  const key=JSON.stringify(s.said);if(key!==saidWas){saidWas=key;$('said').replaceChildren(...s.said.slice(-4).map(([who,text])=>el('p',(who==='you'?'You: ':'')+text,who)));$('said').scrollTop=1e6}
  if(s.pc){meter('cpu','Processor',s.pc.cpu+'%',s.pc.cpu,s.pc.cpu>90);const p=100*s.pc.mem_used_gb/s.pc.mem_total_gb;meter('mem','Memory',s.pc.mem_used_gb+' of '+Math.round(s.pc.mem_total_gb)+' GB',p,p>90)}
  if(s.gpu){meter('gpu','Graphics card',s.gpu.load+'%, '+s.gpu.temp_c+' °C',s.gpu.load,s.gpu.temp_c>82);const p=100*s.gpu.mem_used_gb/s.gpu.mem_total_gb;meter('vram','Graphics memory',s.gpu.mem_used_gb+' of '+Math.round(s.gpu.mem_total_gb)+' GB',p,p>95)}
- const pi=s.pi||{},use=s.use||{},dl=[
+ const pi=s.pi||{},pr=s.printer||{},use=s.use||{},dl=[
   ['Room speaker (Pi)',pi.connected?'Connected':pi.paired?'Not answering':'Not paired',pi.connected?'ok':'bad'],
   ['PC microphone',s.mic?'On':'Off'],['Brain',s.model||'None'],['Requests today',use.requests??'–'],
   ['Usual reply time',use.requests?(use.median_ms/1000).toFixed(1)+' s':'–'],['Answered free',use.requests?use.free_pct+'%':'–'],
-  ['Free disk space',s.pc?s.pc.disk_free_gb+' GB':'–'],['Running for',span(s.up_s)]];
+  ...(pr.ready?[['3D printer',pr.connected?({RUNNING:(pr.percent??0)+'%'+(pr.left_min?', '+span(pr.left_min*60)+' left':''),PREPARE:'Getting ready',SLICING:'Getting ready',PAUSE:'Paused',FINISH:'Finished',FAILED:'Stopped early'}[pr.state]||'Idle'):'Not answering',pr.connected?'ok':'bad']]:[]),['Free disk space',s.pc?s.pc.disk_free_gb+' GB':'–'],['Running for',span(s.up_s)]];
  $('klaus').replaceChildren(...dl.flatMap(([k,v,c])=>[el('dt',k),el('dd',v,c)]));
  $('talk').disabled=!s.mic;$('talk').title=s.mic?'':'This PC’s microphone is off'}
 window.klaus.show=show;

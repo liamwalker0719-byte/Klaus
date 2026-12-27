@@ -8,6 +8,7 @@ sounddevice
 numpy
 requests
 psutil                  # CPU and memory on the KLAUS page (ui_status.py)
+paho-mqtt               # the Bambu printer's status (bambu.py)
 webrtcvad-wheels
 ddgs
 icalendar

@@ -31,6 +31,11 @@ Hikari (github.com/yadgv/Jarvis), and is being adapted to this owner's room and 
   skin. The owner also has his own Rainmeter skins (in `Documents\Rainmeter\Skins`): to link one to
   Klaus, give it a WebParser measure on one of those URLs (see the ready-made skin for the pattern).
 
+- **3D printer:** `bambu.py` reads the X2D's status over local MQTT (`BAMBU_ACCESS_CODE`; found on the network by
+  its own announcement). Read only. "How's the print going?", and he says when one finishes, stops or pauses.
+- **Speed:** `brain/warm.py` keeps the Ollama model loaded (not in game mode); quick commands don't wait
+  behind a running turn (`llm._without_waiting`).
+
 ## Rules
 - Never commit keys, passwords or tokens. They go in `.env` (git-ignored); config.py reads them with
   `os.getenv` and no secret defaults. If you find a hard-coded key, remove it and say so.

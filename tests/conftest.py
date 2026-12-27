@@ -46,6 +46,8 @@ config.BACKGROUND_TASKS = False  # tests that want background jobs turn them on
 config.OFFLINE_VOICE = "alan"  # Piper: no Kokoro during tests
 config.VOICE_DOWNLOADS = False  # and no voice downloads
 config.QUICK_COMMANDS = False  # tests that want simple commands done with no model turn it on
+config.OLLAMA_KEEP_WARM = False  # nor loading a model into the graphics card
+config.BAMBU_ACCESS_CODE = ""  # nor talking to the real printer
 config.LOCAL_MODEL = ""  # no Ollama in tests (tests that want it set it)
 config.ANSWER_CACHE = False  # and the same for reusing saved answers
 

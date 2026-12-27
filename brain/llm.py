@@ -881,9 +881,30 @@ def clip_last_reply(spoken: str):
             memory.save_history(_history)
 
 
+# Safe to run while another turn is still going: they touch neither the conversation nor the model.
+_NO_WAIT = {"say", "light", "set_volume", "set_timer", "list_timers", "printer_status"}
+
+
+def _without_waiting(text: str, followup: bool, note: str, exclude_tools):
+    """The reply to a simple command while another turn holds the brain, or None. ("What's the date?"
+    once waited a minute behind a model that was still loading.)"""
+    if followup or not getattr(config, "QUICK_COMMANDS", True) or not _light_note(note):
+        return None
+    found = offline._command(offline._clean(text))
+    if not found or found[0] not in _NO_WAIT or found[0] in exclude_tools:
+        return None
+    print(f"[brain] {found[0]} request: answered without waiting for the turn before it")
+    return found[1] if found[0] == "say" else str(skills.run(*found)).strip() or "Done, sir."
+
+
 def think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=(), device: str = "pc"):
     """See _think_stream. Waits if another turn (say, from his phone) is running.
     device: who asked ("pc", "hub", "telegram"), for the Stats page."""
+    if _turn_lock.locked():
+        reply = _without_waiting(user_text, followup, note, exclude_tools)
+        if reply:
+            yield reply
+            return
     with _turn_lock:
         usage.begin(user_text, device)
         try:

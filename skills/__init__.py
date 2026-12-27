@@ -56,6 +56,7 @@ from skills import browser_bridge  # noqa: E402,F401
 from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
+from skills import printer  # noqa: E402
 from skills import modes  # noqa: E402
 from skills import macros  # noqa: E402
 from skills import habits  # noqa: E402
@@ -107,6 +108,7 @@ MODULES = [
     phone,
     pointer,
     govee,
+    printer,
     modes,
     macros,
     habits,
@@ -673,6 +675,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep |= {"start_notes", "stop_notes", "summarize_notes", "notes_status"}
     if re.search(r"\b(?:lights?|bulb|govee|lamp)\b", text or "", re.I):
         keep.add("light")
+    if re.search(r"\b(?:print|prints|printer|printing|bambu)\b", text or "", re.I):
+        keep.add("printer_status")
     keep -= set(exclude)
     return keep | {n for n in CORE_TOOLS if n in _BY_NAME and n not in exclude}
 

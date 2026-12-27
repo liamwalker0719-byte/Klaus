@@ -14,6 +14,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
+import bambu
 import config
 import govee
 import skills
@@ -29,6 +30,7 @@ OFFLINE_TOOLS = (
     "open_folder", "set_brightness", "app_controls", "start_with_windows",
     "change_setting", "get_settings", "try_offline_voice", "whiteboard_step", "arduino", "shut_down",
     "save_macro", "run_macro", "list_macros", "delete_macro",
+    "printer_status",
     "make_file", "find_files", "read_file", "show_chart", "open_file", "organize_folder", "file_action", "undo_files",
 )
 
@@ -150,6 +152,8 @@ def _command(t: str, macros: bool = True):
         if len(light) > 2:
             args["target"] = light[2]
         return "light", args
+    if bambu.asks_status(t):
+        return "printer_status", {}
     # the clock, not "what's the time constant of this circuit"
     if re.search(r"\bwhat(?:'s| is)? the time(?: now| right now| please| sir)?\s*[?.!]*$|\bwhat time is it\b|^time$|"
                  r"\bthe time now\b", t):

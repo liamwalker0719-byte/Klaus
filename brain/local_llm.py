@@ -19,7 +19,7 @@ import time
 
 import config
 
-URL = getattr(config, "LOCAL_MODEL_URL", "http://localhost:11434/v1/chat/completions")
+URL = getattr(config, "LOCAL_MODEL_URL", "http://127.0.0.1:11434/v1/chat/completions")
 MAX_WORDS = 18          # longer requests go to Claude
 RETRY_MINUTES = 5       # after Ollama fails to answer, leave it alone this long
 HANDOFF = "[claude]"

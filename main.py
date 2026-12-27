@@ -396,7 +396,10 @@ def _token_summary():
 def _start_extras():
     """The parts that don't need to be ready for the first "Hey Klaus": started
     in the background once he's online, each timed in the log."""
-    for name, start in (("Govee lights", lambda: govee.warm(config.GOVEE_API_KEY)),
+    from brain import warm
+    import bambu
+    for name, start in (("local model", warm.start), ("printer link", lambda: bambu.start(timers.announce)),
+                        ("Govee lights", lambda: govee.warm(config.GOVEE_API_KEY)),
                         ("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
                         ("room hub link", room_hub.start), ("KLAUS core window", klaus_ui.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),

@@ -64,6 +64,7 @@ STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
 UPDATE_HOUR = 3  # nightly update check, 3 AM
+QUIET_HOURS = "22-8"  # no "Room hub online" or update news on its own then (HUB_QUIET_HOURS, "off" = always)
 UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|klaus)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
@@ -462,6 +463,17 @@ DATE_ASK = re.compile(r"\bwhat(?:'s| is)? (?:the |today's )?date(?: today)?\s*[?
 
 def ordinal(n):
     return "{}{}".format(n, "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+def quiet_now(now=None):
+    """Night time (HUB_QUIET_HOURS, default 22-8): the hub doesn't speak unless he talks to it, so a
+    restart after the 3 AM update (or a crash) doesn't wake him."""
+    spec = str(os.getenv("HUB_QUIET_HOURS") or env_keys().get("HUB_QUIET_HOURS") or QUIET_HOURS).strip().lower()
+    m = re.fullmatch(r"(\d{1,2})\s*-\s*(\d{1,2})", spec)
+    if not m:
+        return False   # "off" (or anything else): never quiet
+    start, end, hour = int(m.group(1)), int(m.group(2)), (now or datetime.now()).hour
+    return (hour >= start or hour < end) if start > end else start <= hour < end
 
 
 def fixed_command(text, speak=None, now=None, keys=None):
@@ -1680,6 +1692,10 @@ class Hub:
         """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC)."""
         t0, self.brain.used, self.via_pc = time.time(), {}, False
         reply = self._answer(text)
+        waiting = getattr(self, "waiting_note", "")
+        if waiting and reply:   # an update installed overnight, told the first time he talks to me
+            self.waiting_note = ""
+            reply = "{} {}".format(reply, waiting)
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
                      "ms": int((time.time() - t0) * 1000)}
@@ -2092,7 +2108,12 @@ class Hub:
             self.voice.say("Room hub online, sir.")
             if note:
                 self.voice.say(note)
-        threading.Thread(target=hello, daemon=True, name="hello").start()
+        if quiet_now():
+            # Restarted at night (the 3 AM update, a crash): stay silent; the update news waits till he talks to me.
+            log("quiet hours: no hello" + (" (the update news waits till he next talks to me)" if note else ""))
+            self.waiting_note = note
+        else:
+            threading.Thread(target=hello, daemon=True, name="hello").start()
         threading.Thread(target=self.nightly_updates, daemon=True).start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
             if k.startswith("HUB_OLED"):

@@ -957,3 +957,35 @@ def test_no_free_brain_waits_for_the_whole_wake(monkeypatch):
     hub.pc.wake.return_value = True
     assert hub._remote("question") == "From the PC."
     assert hub.pc.wake.call_args.kwargs["wait"] == nano.WAKE_WAIT
+
+
+@pytest.mark.parametrize("hour,quiet", [(23, True), (3, True), (7, True), (8, False), (14, False), (21, False)])
+def test_quiet_hours_at_night(monkeypatch, hour, quiet):
+    from datetime import datetime
+    nano = _nano()
+    monkeypatch.delenv("HUB_QUIET_HOURS", raising=False)
+    monkeypatch.setattr(nano, "env_keys", lambda path=None: {})
+    assert nano.quiet_now(datetime(2026, 12, 27, hour, 5)) is quiet
+
+
+def test_quiet_hours_can_be_changed_or_turned_off(monkeypatch):
+    from datetime import datetime
+    nano = _nano()
+    monkeypatch.setattr(nano, "env_keys", lambda path=None: {})
+    monkeypatch.setenv("HUB_QUIET_HOURS", "off")
+    assert nano.quiet_now(datetime(2026, 12, 27, 3, 0)) is False
+    monkeypatch.setenv("HUB_QUIET_HOURS", "1-6")
+    assert nano.quiet_now(datetime(2026, 12, 27, 3, 0)) is True
+    assert nano.quiet_now(datetime(2026, 12, 27, 23, 0)) is False
+
+
+def test_overnight_update_news_waits_for_his_first_request(monkeypatch):
+    from unittest.mock import Mock
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.brain = Mock(used={})
+    monkeypatch.setattr(nano.Hub, "_answer", lambda self, text: "Lights on, sir.")
+    hub.waiting_note = "I've updated myself to v2026.12.27-2."
+    monkeypatch.setattr(nano.stats_log, "record", lambda *a, **k: None)
+    assert hub.answer("lights on") == "Lights on, sir. I've updated myself to v2026.12.27-2."
+    assert hub.answer("lights on") == "Lights on, sir."    # told once

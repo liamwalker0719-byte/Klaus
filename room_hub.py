@@ -45,6 +45,7 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
 MAX_BODY = 20_000
 HEARTBEAT_EVERY = 15
 HUB_PHONE_PORT = 47332
+seen_at = 0.0   # when the hub last answered us
 _server = None
 _lock = threading.Lock()
 
@@ -128,6 +129,7 @@ def hub_address() -> str:
 
 def heartbeat_once() -> bool:
     """Tell the hub we're on. True if it heard us."""
+    global seen_at
     saved, hub = _load(), hub_address()
     if not (saved.get("token") and hub):
         return False
@@ -135,6 +137,8 @@ def heartbeat_once() -> bool:
                                  headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=3) as r:
+            if r.status == 200:
+                seen_at = time.time()
             return r.status == 200
     except (OSError, ValueError):
         return False

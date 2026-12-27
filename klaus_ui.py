@@ -14,18 +14,25 @@ while Klaus listens or speaks and the particles speed up while he thinks. Openin
 the HTML file directly (not through this server) still works as a preview with the
 state buttons.
 
-Settings in config.py: KLAUS_UI (on/off), KLAUS_UI_PORT, KLAUS_UI_OPEN (open the
-window when Klaus starts). Standard library only.
+Around the core, the page shows the day and telemetry (GET /api/status, ui_status.py) and its
+buttons and text box say things to Klaus (POST /api/do).
+
+The window opens when he says "Klaus, open up", and only once: said again, it brings that
+window forward. Settings in config.py: KLAUS_UI (on/off), KLAUS_UI_PORT, KLAUS_UI_OPEN (also
+open it every time Klaus starts; off).
 """
+import json
 import os
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import config
 import ui_events
+import ui_status
 
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "klaus.html")
 # The voice loop's states -> the names the page knows.
@@ -70,6 +77,25 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _from_the_page(self) -> bool:
+        """Only this PC's own page: another website open in the browser must not read his day or
+        give Klaus orders. (Host: no DNS tricks. X-Klaus: a header other sites aren't let send.)"""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return host in ("localhost", "127.0.0.1") and self.headers.get("X-Klaus") == "1"
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(min(n, 5000))
+        if self.path != "/api/do":
+            return self._send(404, b"not found")
+        if not self._from_the_page():
+            return self._send(403, b"not allowed")
+        try:
+            done = ui_status.do(dict(json.loads(raw or b"{}")))
+        except (ValueError, TypeError):
+            done = {"ok": False}
+        self._send(200 if done["ok"] else 400, json.dumps(done).encode(), "application/json")
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html", "/klaus.html"):
@@ -80,6 +106,11 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(404, b"ui/klaus.html is missing")
         elif path == "/state":
             self._send(200, _state.encode())
+        elif path == "/api/status":
+            if self._from_the_page():
+                self._send(200, json.dumps(ui_status.snapshot(), default=str).encode(), "application/json")
+            else:
+                self._send(403, b"not allowed")
         elif path == "/events":
             self._stream()
         elif path.startswith("/dashboard"):
@@ -96,7 +127,6 @@ class _Handler(BaseHTTPRequestHandler):
                  "/dashboard/alert": dashboard.alert_text}
         try:
             if path in ("/dashboard.json", "/dashboard"):
-                import json
                 body = json.dumps(dashboard.as_json(), default=str).encode()
                 self._send(200, body, "application/json")
             elif path in parts:
@@ -144,19 +174,45 @@ def start(port=None, open_window=None):
     _server.daemon_threads = True
     threading.Thread(target=_server.serve_forever, name="klaus-ui", daemon=True).start()
     print(f"[ui] KLAUS core at {url()}")
-    if getattr(config, "KLAUS_UI_OPEN", True) if open_window is None else open_window:
+    if getattr(config, "KLAUS_UI_OPEN", False) if open_window is None else open_window:
         _open(url())
     return _server
 
 
 def open_window():
-    """For "open UI" by voice: start the server if needed, then open the window."""
+    """For "Klaus, open up": start the server if needed, then show the window, never a second one."""
+    global _opened_at
     if not getattr(config, "KLAUS_UI", True):
         return "The interface is turned off (KLAUS_UI in config.py)."
     if _server is None:
         start(open_window=False)
+    if _bring_forward():
+        return "Here you go, sir."
+    if time.monotonic() - _opened_at < OPENING_SECONDS:   # asked twice while it's still loading
+        return "It's on its way, sir."
+    _opened_at = time.monotonic()
     _open(url())
     return "Opened the interface."
+
+
+TITLE = "KLAUS \u00b7"      # how the page's title starts
+OPENING_SECONDS = 8
+_opened_at = -1000.0
+
+
+def _bring_forward() -> bool:
+    """True if the page was already open in a window (now in front)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        from skills import pc_control
+        found = [w for w in pc_control._windows() if w["exe"] in pc_control.BROWSER_EXES and TITLE in w["title"]]
+        if found:
+            pc_control._raise(found[0]["hwnd"])   # Windows may only flash it on the taskbar: still not a second one
+        return bool(found)
+    except Exception as e:
+        print(f"[ui] couldn't look for the open window: {e}")
+        return False
 
 
 def stop():

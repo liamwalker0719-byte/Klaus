@@ -52,6 +52,7 @@ Ones marked **(offline)** need no AI model and no internet.
 
 ## Everyday
 
+- "Klaus, open up": his window, with your day, shortcut buttons and telemetry. Said again, it comes to the front. **(offline)**
 - "Good morning, Klaus": weather, calendar, reminders and headlines.
 - "Set a 10 minute tea timer", "wake me at 7:30", "remind me to call Mona in 20 minutes". **(offline)**
 - "Remind me to email the prof when I get back to my PC": says it when you return.

@@ -215,6 +215,8 @@ def _command(t: str, macros: bool = True):
     if re.fullmatch(rf"(?:clear|erase|wipe|clean|reset|empty)(?: off| out)? {board}(?: off| clean)?|"
                     rf"(?:clear|erase|wipe) (?:it|that|everything)(?: off)?(?: (?:on|from) {board})?", t):
         return "whiteboard_step", {"action": "clear"}
+    if re.fullmatch(r"open up(?: now| sir)?|open (?:up )?(?:your|the) (?:home|main) (?:screen|page)|show yourself", t):
+        return "open_app", {"name": "interface"}   # "Klaus, open up": his own window (klaus_ui.py)
     if re.fullmatch(r"lock (?:the |my )?(?:screen|computer|pc|laptop)", t):
         return "lock_screen", {}
     m = re.fullmatch(r"(?:open|launch|start|run|pull|bring|fire|boot)(?: up)? (?:the |my )?([a-z0-9][a-z0-9 .+'-]{0,40}?)(?: app| application| program)?"

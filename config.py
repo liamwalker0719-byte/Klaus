@@ -54,7 +54,7 @@ OLLAMA_THINK = False                     # True = let the model "think" first (s
 # KLAUS's animated core (ui/klaus.html), served by klaus_ui.py and driven by his state.
 KLAUS_UI = True                          # False = don't serve it
 KLAUS_UI_PORT = 47400                    # http://localhost:47400/
-KLAUS_UI_OPEN = True                     # open it in its own window when Klaus starts
+KLAUS_UI_OPEN = False                    # True = open its window every time Klaus starts (else: "Klaus, open up")
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
